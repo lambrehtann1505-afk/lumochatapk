@@ -30,6 +30,8 @@ jobs:
             cp icon-512.png "$d/ic_launcher.png"
             cp icon-512.png "$d/ic_launcher_round.png"
           done
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's/versionCode 1/versionCode 129/; s/versionName "1.0"/versionName "12.9"/' android/app/build.gradle
           npx cap sync android
       - name: Build APK
         working-directory: android
