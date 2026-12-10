@@ -19,6 +19,7 @@ jobs:
         run: |
           mkdir www
           rsync -a --exclude=www --exclude=.git --exclude=.github --exclude=README.md ./ www/
+          sed -i "s/C.getPlatform() !== 'ios'/C.getPlatform() === 'web'/" www/index.html
       - name: Create Android project
         run: |
           npm init -y
@@ -32,6 +33,165 @@ jobs:
           done
           sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' android/app/src/main/AndroidManifest.xml
           sed -i 's/versionCode 1/versionCode 129/; s/versionName "1.0"/versionName "12.9"/' android/app/build.gradle
+          pip install pillow
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          cat > icons.py <<'PY'
+          from PIL import Image, ImageDraw
+          import os
+          ICONS = {
+           'green': ('#0a8f48', '#e4ffe9', '#7be8a0'),
+           'sea': ('#0a7a96', '#dcfbff', '#6fd8ea'),
+           'blue': ('#0b2f9e', '#e4eeff', '#7fa4f2'),
+           'pink': ('#98105a', '#ffe0ef', '#f58cc0'),
+           'orange': ('#8c3a08', '#ffe9d6', '#f2a468'),
+           'red': ('#8c0a0a', '#ffe0dc', '#f28a84'),
+           'graphite': ('#5b6462', '#ffffff', '#cfd6d3'),
+          }
+          def hx(h): return tuple(int(h[i:i+2], 16) for i in (1, 3, 5))
+          N = 2048
+          u = N * 0.62 / 24
+          off = N * 0.19
+          def P(x, y): return (off + x * u, off + y * u)
+          os.makedirs('out', exist_ok=True)
+          for name, (bg, c1, c2) in ICONS.items():
+              img = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+              ImageDraw.Draw(img).rounded_rectangle([0, 0, N - 1, N - 1], radius=int(N * 44 / 192), fill=hx(bg) + (255,))
+              mask = Image.new('L', (N, N), 0)
+              m = ImageDraw.Draw(mask)
+              a, b = P(2.5, 2.5), P(21.5, 19.1)
+              m.ellipse([a[0], a[1], b[0], b[1]], fill=255)
+              m.polygon([P(9.6, 18.9), P(5, 21.5), P(5, 16.8)], fill=255)
+              grad = Image.new('RGBA', (N, N))
+              g = ImageDraw.Draw(grad)
+              y0, y1 = P(0, 2)[1], P(0, 22)[1]
+              for y in range(N):
+                  t = min(1, max(0, (y - y0) / (y1 - y0)))
+                  col = tuple(int(hx(c1)[i] + (hx(c2)[i] - hx(c1)[i]) * t) for i in range(3)) + (255,)
+                  g.line([(0, y), (N, y)], fill=col)
+              img.paste(grad, (0, 0), mask)
+              img.resize((512, 512), Image.LANCZOS).save('out/ic_icon_%s.png' % name)
+          print('ok')
+          PY
+          mkdir -p out android/app/src/main/java/com/lumochat/app && python3 icons.py
+          cp out/*.png android/app/src/main/res/drawable-nodpi/
+          cat > man.py <<'PY'
+          import re, sys
+          p = sys.argv[1]
+          s = open(p, encoding='utf-8').read()
+          s = re.sub(r'<intent-filter>\s*<action android:name="android.intent.action.MAIN"\s*/>\s*<category android:name="android.intent.category.LAUNCHER"\s*/>\s*</intent-filter>', '', s, count=1)
+          assert 'LAUNCHER' not in s, 'launcher filter not removed'
+          al = ''
+          for n in ['violet', 'green', 'sea', 'blue', 'pink', 'orange', 'red', 'graphite']:
+              ic = '@mipmap/ic_launcher' if n == 'violet' else '@drawable/ic_icon_' + n
+              en = 'true' if n == 'violet' else 'false'
+              al += '\n        <activity-alias android:name="com.lumochat.app.Icon' + n.capitalize() + '" android:targetActivity="com.lumochat.app.MainActivity" android:enabled="' + en + '" android:exported="true" android:icon="' + ic + '" android:roundIcon="' + ic + '" android:label="@string/app_name">\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n        </activity-alias>'
+          s = s.replace('</application>', al + '\n    </application>')
+          assert s.count('activity-alias ') == 8
+          open(p, 'w', encoding='utf-8').write(s)
+          print('manifest ok')
+          PY
+          python3 man.py android/app/src/main/AndroidManifest.xml
+          cat > android/app/src/main/java/com/lumochat/app/AppIcon.java <<'EOF'
+          package com.lumochat.app;
+
+          import android.content.ComponentName;
+          import android.content.pm.PackageManager;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "AppIcon")
+          public class AppIcon extends Plugin {
+              private static final String[] NAMES = {"violet", "green", "sea", "blue", "pink", "orange", "red", "graphite"};
+
+              private static String cls(String n) {
+                  return "com.lumochat.app.Icon" + n.substring(0, 1).toUpperCase() + n.substring(1);
+              }
+
+              @PluginMethod
+              public void isSupported(PluginCall call) {
+                  JSObject r = new JSObject();
+                  r.put("value", true);
+                  call.resolve(r);
+              }
+
+              @PluginMethod
+              public void getName(PluginCall call) {
+                  PackageManager pm = getContext().getPackageManager();
+                  String pkg = getContext().getPackageName();
+                  String cur = "violet";
+                  for (String n : NAMES) {
+                      int s = pm.getComponentEnabledSetting(new ComponentName(pkg, cls(n)));
+                      if (s == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                          cur = n;
+                          break;
+                      }
+                  }
+                  JSObject r = new JSObject();
+                  r.put("value", cur);
+                  call.resolve(r);
+              }
+
+              @PluginMethod
+              public void change(PluginCall call) {
+                  String name = call.getString("name");
+                  boolean ok = false;
+                  for (String n : NAMES) {
+                      if (n.equals(name)) ok = true;
+                  }
+                  if (!ok) {
+                      call.reject("unknown icon");
+                      return;
+                  }
+                  PackageManager pm = getContext().getPackageManager();
+                  String pkg = getContext().getPackageName();
+                  pm.setComponentEnabledSetting(new ComponentName(pkg, cls(name)), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+                  for (String n : NAMES) {
+                      if (!n.equals(name)) {
+                          pm.setComponentEnabledSetting(new ComponentName(pkg, cls(n)), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                      }
+                  }
+                  call.resolve();
+              }
+          }
+          EOF
+          cat > android/app/src/main/java/com/lumochat/app/MainActivity.java <<'EOF'
+          package com.lumochat.app;
+
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.WindowManager;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(AppIcon.class);
+                  super.onCreate(savedInstanceState);
+                  if (Build.VERSION.SDK_INT >= 28) {
+                      getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                  }
+                  hideBars();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideBars();
+              }
+
+              private void hideBars() {
+                  WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                  c.hide(WindowInsetsCompat.Type.systemBars());
+              }
+          }
+          EOF
           npx cap sync android
       - name: Build APK
         working-directory: android
