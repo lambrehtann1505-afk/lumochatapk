@@ -200,7 +200,7 @@ jobs:
           EOF
           cat > splash.py <<'PY'
           import re, json, os
-          color = '#0e0d13'
+          color = '#0e0c14'
           p = 'android/app/src/main/res/values/styles.xml'
           s = open(p, encoding='utf-8').read()
           m = re.search(r'<style name="AppTheme\.NoActionBarLaunch"[^>]*>.*?</style>', s, re.S)
