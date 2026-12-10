@@ -20,6 +20,12 @@ jobs:
           mkdir www
           rsync -a --exclude=www --exclude=.git --exclude=.github --exclude=README.md ./ www/
           sed -i "s/C.getPlatform() !== 'ios'/C.getPlatform() === 'web'/" www/index.html
+      - name: Find loading and rotate
+        run: |
+          echo "=== FIND LOADING ==="
+          grep -rnE "Загрузка|skeleton|visibilitychange|appStateChange|'pause'|\"pause\"" www --include=*.html --include=*.js --include=*.css | cut -c1-240 | head -60 || true
+          echo "=== FIND ROTATE ==="
+          grep -rnE "rotate|perspective" www --include=*.html --include=*.js --include=*.css | cut -c1-240 | head -60 || true
       - name: Create Android project
         run: |
           npm init -y
@@ -192,6 +198,39 @@ jobs:
               }
           }
           EOF
+          cat > splash.py <<'PY'
+          import re, json, os
+          color = '#0e0d13'
+          p = 'android/app/src/main/res/values/styles.xml'
+          s = open(p, encoding='utf-8').read()
+          m = re.search(r'<style name="AppTheme\.NoActionBarLaunch"[^>]*>.*?</style>', s, re.S)
+          if m:
+              block = m.group(0)
+              new = block
+              if 'name="android:background"' in new:
+                  new = re.sub(r'(<item name="android:background">)[^<]*(</item>)', r'\g<1>' + color + r'\g<2>', new)
+              else:
+                  new = new.replace('</style>', '    <item name="android:background">' + color + '</item>\n    </style>')
+              if 'Theme.SplashScreen' in new.split('>')[0]:
+                  if 'windowSplashScreenBackground' in new:
+                      new = re.sub(r'(<item name="windowSplashScreenBackground">)[^<]*(</item>)', r'\g<1>' + color + r'\g<2>', new)
+                  else:
+                      new = new.replace('</style>', '    <item name="windowSplashScreenBackground">' + color + '</item>\n    </style>')
+              s = s.replace(block, new)
+              open(p, 'w', encoding='utf-8').write(s)
+              print('splash patched')
+          else:
+              print('splash skipped: style not found')
+          cfg = 'capacitor.config.json'
+          if os.path.exists(cfg):
+              d = json.load(open(cfg, encoding='utf-8'))
+              d['backgroundColor'] = color
+              json.dump(d, open(cfg, 'w', encoding='utf-8'), indent=2)
+              print('config patched')
+          else:
+              print('config skipped')
+          PY
+          python3 splash.py || true
           npx cap sync android
       - name: Build APK
         working-directory: android
