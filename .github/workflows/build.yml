@@ -25,10 +25,11 @@ jobs:
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init LumoChat com.lumochat.app --web-dir=www
           npx cap add android
-          mkdir assets
-          cp icon-512.png assets/icon-only.png
-          npm install @capacitor/assets
-          npx capacitor-assets generate --android --iconBackgroundColor '#2b1b6b' --iconBackgroundColorDark '#2b1b6b'
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in android/app/src/main/res/mipmap-*; do
+            cp icon-512.png "$d/ic_launcher.png"
+            cp icon-512.png "$d/ic_launcher_round.png"
+          done
           npx cap sync android
       - name: Build APK
         working-directory: android
