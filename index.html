@@ -6058,7 +6058,7 @@ var BADGES = [
     get db() { return db; }, get auth() { return auth; }, get uid() { return uid; }, get cur() { return cur; },
     get peer() { return curPeer; },
     me: function () { return me(); }, openSheet: openSheet, closeSheet: closeSheet, toast: toast, esc: esc, setReply: setReply,
-    saveUser: saveUser, doLogout: doLogout, installPlugin: plInstallBuiltin,
+    saveUser: saveUser, doLogout: doLogout, installPlugin: plInstallBuiltin, show: show,
     plGet: plGet, plList: plList, plParse: plParse, plPut: plPut, plStart: plStart, plStop: plStop,
     plSetPend: function (v) { PL_PEND = v; }, sendMsg: sendMsg, getMsg: function (id) { return MSGS[id]; }
   };
@@ -8449,19 +8449,16 @@ html body.gx-open .nav{display:none!important}
     location.reload();
   }
   function delAcc(uid) { setAccs(getAccs().filter(function (a) { return a.uid !== uid; })); }
+  /* Добавление аккаунта: текущая сессия не сбрасывается. «Назад» просто возвращает на главный экран. */
   function addAcc() {
+    var u = L().auth && L().auth.currentUser; if (!u) return;
     accSync();
-    var u = L().auth && L().auth.currentUser;
-    try { if (u) localStorage.setItem('lumo_add_back', u.uid); } catch (e) {}
-    L().closeSheet(); L().doLogout();
+    try { localStorage.setItem('lumo_add_back', u.uid); } catch (e) {}
+    L().closeSheet(); L().show('login');
   }
   function goBack() {
-    var back = null; try { back = localStorage.getItem('lumo_add_back'); } catch (e) {}
-    var t = back && getAccs().filter(function (a) { return a.uid === back; })[0];
     try { localStorage.removeItem('lumo_add_back'); } catch (e) {}
-    if (!t || !t.snap) { location.reload(); return; }
-    try { localStorage.setItem(fbKey(), t.snap); } catch (e) {}
-    location.reload();
+    L().show('home');
   }
   function accsSheet() {
     accSync();
@@ -8490,7 +8487,12 @@ html body.gx-open .nav{display:none!important}
   window.LXP = window.LXP || {};
   window.LXP.open = function (a) { if (a === 'auto') autoSheet(); else accsSheet(); };
   window.LXP.onEnter = function () {
+    var pending = null, nowUid = null;
+    try { pending = localStorage.getItem('lumo_add_back'); } catch (e) {}
+    try { nowUid = L().auth && L().auth.currentUser ? L().auth.currentUser.uid : null; } catch (e) {}
     try { localStorage.removeItem('lumo_add_back'); } catch (e) {}
+    // Вошли в другой аккаунт во время добавления: перезагружаем страницу, чтобы чисто поднять новую сессию
+    if (pending && nowUid && nowUid !== pending) { setTimeout(function () { accSync(); location.reload(); }, 0); return; }
     setTimeout(function () { accSync(); startEngine(); }, 0);
   };
 
