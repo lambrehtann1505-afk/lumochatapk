@@ -3598,6 +3598,8 @@ body.in-home .auth-bg i:nth-child(3){bottom:auto;top:-140px}
   /* настоящая смена значка на рабочем столе iPhone (плагин app-icon) */
   function nativeIcon(id) {
     var loud = !!window.__icoLoud; window.__icoLoud = false;
+    /* Меняем значок только когда пользователь сам выбрал цвет: при запуске смена перезапускает приложение */
+    if (!loud) return;
     function say(m) { if (loud) { try { toast(m); } catch (e) {} } }
     try {
       var C = window.Capacitor;
