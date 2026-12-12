@@ -33,6 +33,10 @@ jobs:
             echo "ERROR: index.html not found in repo root or www/"
             exit 1
           fi
+          if [ ! -f www/icon-512.png ]; then
+            echo "ERROR: icon-512.png not found in www/"
+            exit 1
+          fi
 
       - name: Install packages
         run: |
@@ -48,6 +52,23 @@ jobs:
 
       - name: Sync web files
         run: npx cap sync android
+
+      - name: Set app version
+        run: |
+          sed -i 's/versionCode 1/versionCode 153/; s/versionName "1.0"/versionName "15.3"/' android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Set app icon
+        run: |
+          RES=android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            name=${d%%:*}; size=${d##*:}
+            mkdir -p $RES/mipmap-$name
+            convert www/icon-512.png -resize ${size}x${size} $RES/mipmap-$name/ic_launcher.png
+            cp $RES/mipmap-$name/ic_launcher.png $RES/mipmap-$name/ic_launcher_round.png
+            cp $RES/mipmap-$name/ic_launcher.png $RES/mipmap-$name/ic_launcher_foreground.png
+          done
 
       - name: Build APK
         run: |
