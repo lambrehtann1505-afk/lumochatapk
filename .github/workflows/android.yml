@@ -2,50 +2,50 @@ name: Build APK
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
-      - uses: android-actions/setup-android@v3
+          java-version: 17
 
       - name: Install packages
-        run: npm install
+        run: |
+          [ -f package.json ] || npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
 
       - name: Create Android project
-        run: npx cap add android
+        run: |
+          if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
+            npx cap init LumoChat com.lumo.chat --web-dir www
+          fi
+          [ -d android ] || npx cap add android
 
       - name: Sync web files
         run: npx cap sync android
 
-      - name: Add Firebase config
-        run: cp google-services.json android/app/google-services.json
-
-      - name: Enable Google services plugin
+      - name: Build APK
         run: |
-          sed -i "/classpath 'com.android.tools.build:gradle/a\        classpath 'com.google.gms:google-services:4.4.2'" android/build.gradle
-          echo "apply plugin: 'com.google.gms.google-services'" >> android/app/build.gradle
-
-      - name: Build debug APK
-        working-directory: android
-        run: |
+          cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumoChat-APK
+          name: LumoChat-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
