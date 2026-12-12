@@ -1770,7 +1770,7 @@ body.in-home .auth-bg i:nth-child(3){bottom:auto;top:-140px}
     }).then(function (d) {
       if (d.fb) return d.fb;
       if (d.exists) {
-        var r = d.data(); UC[r.nick] = r; cur = r.nick;
+        var r = d.data(); if (!r.nick || !r.name) { var _n = (auth.currentUser.email || '').split('@')[0]; var _fix = {}; if (!r.nick) { r.nick = _n; _fix.nick = _n; } if (!r.name) { r.name = auth.currentUser.displayName || r.nick; _fix.name = r.name; } if (r.lumies == null) { r.lumies = 0; _fix.lumies = 0; } if (!r.created) { r.created = Date.now(); _fix.created = r.created; } ref.set(_fix, { merge: true }).catch(function () {}); db.collection('nicks').doc(r.nick).set({ uid: uid }).catch(function () {}); } UC[r.nick] = r; cur = r.nick;
         if (d.metadata && d.metadata.fromCache) ref.get().then(function (f) { if (!f.exists || cur !== r.nick) return; var n = f.data(); UC[n.nick] = n; BLK = (n.blocked || []).slice(); applyPrefs(n.prefs); applyTheme(n.theme || DEF_THEME); renderChats(); renderContacts(); }).catch(function () {});
         return r;
       }
