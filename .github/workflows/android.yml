@@ -23,6 +23,17 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Prepare web files
+        run: |
+          mkdir -p www
+          if [ ! -f www/index.html ] && [ -f index.html ]; then
+            cp -f index.html manifest.json icon-*.png splash.mp4 www/ 2>/dev/null || true
+          fi
+          if [ ! -f www/index.html ]; then
+            echo "ERROR: index.html not found in repo root or www/"
+            exit 1
+          fi
+
       - name: Install packages
         run: |
           [ -f package.json ] || npm init -y
