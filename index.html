@@ -2448,7 +2448,7 @@ body.in-home .auth-bg i:nth-child(3){bottom:auto;top:-140px}
     });
     var fp = favPeer(), fc = chatOf(uid);
     rows.unshift(withOpen(chatRow({ n: 'Избранное', a: avHtml(fp), c: fp.c, time: fc ? fmtTime(fc.lastTs) : '', t: fc ? esc(fc.last) : 'Заметки, фото и файлы — только для вас', badge: 0 }), uid));
-    rows.push(chatRow({ n: 'LumoChat', a: 'L', c: COLORS[0], t: welcomeText, time: '', badge: 0 }));
+    rows.push(chatRow({ n: 'LumoChat', a: 'L', c: COLORS[0], t: welcomeText, time: '', badge: 0 }).replace('<div class="chat">', '<div class="chat" data-lumo="1" style="cursor:pointer">'));
     $('#chat-list').innerHTML = rows.join('');
   }
   function renderContacts() {
@@ -2653,7 +2653,7 @@ body.in-home .auth-bg i:nth-child(3){bottom:auto;top:-140px}
     e.preventDefault();
     var i = $('#m-text'), t = i.value.trim(); if (!t || !curPeer) return;
     i.value = ''; syncComposer(); i.focus(); snd('send');
-    var cx = window.LXCE ? LXCE.pack(t) : { payload: { text: t }, plain: t }; sendMsg(curPeer, withReply(cx.payload), cx.plain.slice(0, 80)).catch(function () { toast('Не отправлено'); });
+    var cx = window.LXCE ? LXCE.pack(t) : { payload: { text: t }, plain: t }; sendMsg(curPeer, withReply(cx.payload), cx.plain.slice(0, 80)).catch(function (er) { if (er && er.message !== 'offline' && er.message !== 'blocked') toast('Не отправлено: ' + errText(er)); });
   });
   $('#chat-back').addEventListener('click', function () {
     cancelRec(); stopVoice(); exitSel(); clearReply();
@@ -3989,7 +3989,7 @@ var BADGES = [
     if (stt && cn && curPeer && curPeer.id === p.id && cn.textContent && cn.textContent.charAt(0) !== '@') { stt.textContent = cn.textContent; stt.classList.toggle('on', cn.textContent === 'в сети'); }
     db.collection('users').doc(p.id).get().then(function (d) {
       if (!d.exists) return; var x = d.data(), b = $('#pf-bio'), sn = $('#pf-since'); if (!b) return;
-      if (x.banner && safeImg(x.banner)) { var gr = b.parentNode.querySelector('.grab'); if (gr) gr.insertAdjacentHTML('afterend', '<div class="pf-banner" style="background-image:url(' + x.banner + ')"></div>'); }
+      if (x.banner && safeImg(x.banner)) { var hero = document.querySelector('.pfx-hero'); if (hero && !document.querySelector('.pf-banner')) hero.insertAdjacentHTML('beforebegin', '<div class="pf-banner" style="background-image:url(' + x.banner + ')"></div>'); }
       p.bio = x.bio || ''; b.textContent = x.bio || ''; setBdg(p.id, x.badges); var pn = $('#pf-n'); if (pn) pn.innerHTML = esc(p.n) + bdgHtml(bdgOf(p.id)); b.hidden = !x.bio; peerMusic(x);
       if (x.created) sn.textContent = 'В LumoChat с ' + new Date(x.created).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
     }).catch(function () {});
@@ -5543,6 +5543,7 @@ var BADGES = [
       actRow('🎨', 'linear-gradient(135deg,#ff9ec7,#7db4ff)', 'Цвет приложения', 'Акцент интерфейса', 'theme', '<span class="pa">Выбрать</span>') +
       actRow('🚪', 'linear-gradient(135deg,#ff7a8a,#e0405a)', 'Выход', '', 'logout', '', 1);
     h += '<h3 class="pr-l">Плагины</h3>' + plCards();
+    h += actRow('🧪', 'linear-gradient(135deg,#3b9cff,#8f6ee8)', 'Лаборатория', 'Истории, игры и отложенные сообщения', 'lab', '<span class="pa">Открыть</span>');
     if (cur === VB_OWNER || window.LXP_DEV) h += '<h3 class="pr-l">Разработчик</h3>' + actRow('🛠', 'linear-gradient(135deg,#444,#888)', 'Панель разработчика', 'Только для создателя', 'dev', '<span class="pa">Открыть</span>'); setHtml('#pr-rows', h);
     if (SEC == null) secLoad();
     if (ME_MAIL == null && db && uid) { ME_MAIL = ''; db.collection('private').doc(uid).get().then(function (d) { ME_MAIL = (d.exists && d.data().email) || ''; if (spOpen === 'profile') renderProfile(me() || r); }).catch(function () { if (spOpen === 'profile') renderProfile(me() || r); }); }
@@ -5643,7 +5644,7 @@ var BADGES = [
   function plBoot() { plList().forEach(function (p) { if (p.on) plStart(p); }); }
   setTimeout(plBoot, 0);
   /* Встроенные плагины: ставятся по приглашению из чата. Код берётся только отсюда, не из сообщений. */
-  var PL_BUILTIN = { streaks: { name: 'Серия дней Lumo', icon: '🔥', version: '1.0.0', code: "LumoPlugin({\n  id: 'streaks',\n  name: 'Серия дней Lumo',\n  version: '1.0.0',\n  description: 'Огонёк с числом дней: серия растёт, когда вы оба пишете друг другу каждый день. Пропустили день — серия сбрасывается.',\n  author: 'LumoChat',\n  icon: '🔥',\n  settings: [\n    { key: 'showList', type: 'toggle', label: 'Показывать в списке чатов', default: true },\n    { key: 'showHeader', type: 'toggle', label: 'Показывать в шапке чата', default: true },\n    { key: 'color', type: 'color', label: 'Цвет огонька', default: '#ff9a3c' }\n  ],\n  enable: function (api) {\n    var L = window.LXP;\n    if (!L || !L.db) { api.toast('Серия дней: откройте приложение полностью'); return; }\n    var db = L.db, STK = {}, unsub = null;\n\n    function pad(n) { return (n < 10 ? '0' : '') + n; }\n    function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }\n    function today() { return keyOf(new Date()); }\n    function yesterday() { var d = new Date(); d.setDate(d.getDate() - 1); return keyOf(d); }\n    function cidOf(a, b) { return [a, b].sort().join('_'); }\n\n    // Состояние серии между двумя пользователями: st.c — длина, st.done — последний полностью пройденный день,\n    // st.<uid> — последний день, когда этот пользователь писал.\n    function info(st, me, peer) {\n      var t = today(), y = yesterday(); st = st || {};\n      var n = st.c || 0, done = st.done;\n      if (!n || (done !== t && done !== y)) return { n: 0 };\n      return { n: n, done: done === t, mine: st[me] === t, theirs: st[peer] === t };\n    }\n\n    function applyCss() {\n      var c = /^#[0-9a-f]{6}$/i.test(api.settings.get('color')) ? api.settings.get('color') : '#ff9a3c';\n      api.css(\n        '.lp-stk{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 8px;border-radius:10px;font:700 12px var(--font-body);' +\n        'background:' + c + '2e;color:' + c + ';vertical-align:middle;white-space:nowrap}' +\n        '.lp-stk.wait{background:rgba(255,255,255,.08);color:var(--muted)}'\n      );\n    }\n\n    function badge(host, pid, uid) {\n      if (!host) return;\n      var nx = host.nextElementSibling;\n      if (nx && nx.classList && nx.classList.contains('lp-stk')) nx.remove();\n      if (!pid || pid === uid) return;\n      var s = info(STK[cidOf(uid, pid)], uid, pid);\n      if (!s.n) return;\n      var el = document.createElement('span');\n      el.className = 'lp-stk' + (s.done ? '' : ' wait');\n      el.title = s.done ? 'Вы оба писали сегодня' : (s.mine ? 'Ждём ответ сегодня' : 'Напишите сегодня, чтобы не потерять серию');\n      el.textContent = '🔥 ' + s.n;\n      host.insertAdjacentElement('afterend', el);\n    }\n\n    function paint() {\n      var uid = L.uid; if (!uid) return;\n      if (api.settings.get('showList')) {\n        api.$$('#chat-list .chat[data-open]').forEach(function (r) {\n          badge(r.querySelector('.name'), r.getAttribute('data-open'), uid);\n        });\n      }\n      if (api.settings.get('showHeader')) {\n        var p = L.peer;\n        badge(document.querySelector('#v-chat .ct b'), p && p.id && !p.fav ? p.id : null, uid);\n      }\n    }\n\n    function listen(uid) {\n      unsub = db.collection('chats').where('members', 'array-contains', uid).onSnapshot(function (snap) {\n        STK = {};\n        snap.docs.forEach(function (d) {\n          var x = d.data();\n          STK[d.id] = x.st || {};\n          // отмечаем, что у нас установлен плагин (собеседник увидит это и не будет присылать приглашение)\n          if (!(x.plug && x.plug[uid])) db.collection('chats').doc(d.id).update({ ['plug.' + uid]: true }).catch(function () {});\n        });\n        paint();\n      }, function () {});\n    }\n\n    // Засчитываем текстовое сообщение, когда пользователь его отправляет.\n    api.on(document, 'submit', function (e) {\n      var f = document.getElementById('f-msg'), inp = document.getElementById('m-text');\n      if (!f || e.target !== f || !inp || !inp.value.trim()) return;\n      var p = L.peer, uid = L.uid;\n      if (!p || !p.id || p.fav || !uid || p.id === uid) return;\n      var ref = db.collection('chats').doc(cidOf(uid, p.id)), t = today(), y = yesterday();\n      db.runTransaction(function (tx) {\n        return tx.get(ref).then(function (s) {\n          var st = (s.exists && s.data().st) || {};\n          if (st[uid] === t) return;\n          var up = {}; up['st.' + uid] = t;\n          if (st[p.id] === t && st.done !== t) { up['st.c'] = st.done === y ? (st.c || 0) + 1 : 1; up['st.done'] = t; }\n          if (s.exists) tx.update(ref, up);\n          else tx.set(ref, { st: { [uid]: t } }, { merge: true });\n        });\n      }).catch(function () {});\n      // Приглашение: если у собеседника плагина нет, присылаем карточку «Установить» (не чаще раза в сутки)\n      ref.get().then(function (s) {\n        if (!s.exists) return;\n        var x = s.data(), inv = (x.inv && x.inv.streaks) || 0;\n        if ((x.plug && x.plug[p.id]) || Date.now() - inv < 86400000) return;\n        return ref.collection('messages').add({ from: uid, ts: Date.now(), plug: 'streaks' })\n          .then(function () { return ref.update({ ['inv.streaks']: Date.now() }); });\n      }).catch(function () {});\n    }, true);\n\n    applyCss();\n    var tick = api.every(function () {\n      if (!unsub && L.uid) listen(L.uid);\n      paint();\n    }, 1500);\n\n    return function () {\n      if (unsub) { unsub(); unsub = null; }\n      api.$$('.lp-stk').forEach(function (el) { el.remove(); });\n      api.removeCss('main');\n    };\n  },\n  settingChanged: function (k, v, api) {\n    var c = /^#[0-9a-f]{6}$/i.test(api.settings.get('color')) ? api.settings.get('color') : '#ff9a3c';\n    api.css(\n      '.lp-stk{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 8px;border-radius:10px;font:700 12px var(--font-body);' +\n      'background:' + c + '2e;color:' + c + ';vertical-align:middle;white-space:nowrap}' +\n      '.lp-stk.wait{background:rgba(255,255,255,.08);color:var(--muted)}'\n    );\n    api.$$('.lp-stk').forEach(function (el) { el.remove(); });\n  }\n});\n",
+  var PL_BUILTIN = { streaks: { name: 'Серия дней Lumo', icon: '🔥', version: '1.0.0', code: "LumoPlugin({\n  id: 'streaks',\n  name: 'Серия дней Lumo',\n  version: '1.1.0',\n  description: 'Огонёк с числом дней: серия растёт, когда вы оба пишете друг другу в один день. Пропустили день — серия замерзает и ждёт, пока вы продолжите. Если пропуск длиннее 7 дней — серия сбрасывается.',\n  author: 'LumoChat',\n  icon: '🔥',\n  settings: [\n    { key: 'showList', type: 'toggle', label: 'Показывать в списке чатов', default: true },\n    { key: 'showHeader', type: 'toggle', label: 'Показывать в шапке чата', default: true },\n    { key: 'color', type: 'color', label: 'Цвет огонька', default: '#ff9a3c' }\n  ],\n  enable: function (api) {\n    var L = window.LXP;\n    if (!L || !L.db) { api.toast('Серия дней: откройте приложение полностью'); return; }\n    var db = L.db, STK = {}, unsub = null, MAX_GAP = 7;\n\n    function pad(n) { return (n < 10 ? '0' : '') + n; }\n    function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }\n    function today() { return keyOf(new Date()); }\n    // Разница в днях между двумя ключами YYYY-MM-DD (b - a)\n    function gapDays(a, b) {\n      var pa = a.split('-'), pb = b.split('-');\n      return Math.round((Date.UTC(+pb[0], +pb[1] - 1, +pb[2]) - Date.UTC(+pa[0], +pa[1] - 1, +pa[2])) / 86400000);\n    }\n    function cidOf(a, b) { return [a, b].sort().join('_'); }\n\n    // st.c — длина серии, st.done — последний день, когда писали оба\n    // gap 0: писали сегодня (огонёк горит), 1: ждём сегодняшнего сообщения, 2+: серия заморожена\n    function info(st) {\n      st = st || {};\n      var n = st.c || 0;\n      if (!n || !st.done) return { n: 0 };\n      var gap = gapDays(st.done, today());\n      if (gap > MAX_GAP) return { n: 0 };\n      return { n: n, state: gap === 0 ? 'ok' : gap === 1 ? 'wait' : 'frozen' };\n    }\n\n    function applyCss() {\n      var c = /^#[0-9a-f]{6}$/i.test(api.settings.get('color')) ? api.settings.get('color') : '#ff9a3c';\n      api.css(\n        '.lp-stk{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 8px;border-radius:10px;font:700 12px var(--font-body);' +\n        'background:' + c + '2e;color:' + c + ';vertical-align:middle;white-space:nowrap}' +\n        '.lp-stk.wait{background:rgba(255,255,255,.08);color:var(--muted)}' +\n        '.lp-stk.frozen{background:rgba(124,196,255,.16);color:#7cc4ff}'\n      );\n    }\n\n    function badge(host, pid, uid) {\n      if (!host) return;\n      var nx = host.nextElementSibling;\n      if (nx && nx.classList && nx.classList.contains('lp-stk')) nx.remove();\n      if (!pid || pid === uid) return;\n      var s = info(STK[cidOf(uid, pid)]);\n      if (!s.n) return;\n      var el = document.createElement('span');\n      el.className = 'lp-stk' + (s.state === 'ok' ? '' : s.state === 'wait' ? ' wait' : ' frozen');\n      el.title = s.state === 'ok' ? 'Вы оба писали сегодня'\n        : s.state === 'wait' ? 'Напишите сегодня, чтобы серия продолжилась'\n        : 'Серия заморожена. Напишите оба, чтобы продолжить';\n      el.textContent = (s.state === 'frozen' ? '🧊 ' : '🔥 ') + s.n;\n      host.insertAdjacentElement('afterend', el);\n    }\n\n    function paint() {\n      var uid = L.uid; if (!uid) return;\n      if (api.settings.get('showList')) {\n        api.$$('#chat-list .chat[data-open]').forEach(function (r) {\n          badge(r.querySelector('.name'), r.getAttribute('data-open'), uid);\n        });\n      }\n      if (api.settings.get('showHeader')) {\n        var p = L.peer;\n        badge(document.querySelector('#v-chat .ct b'), p && p.id && !p.fav ? p.id : null, uid);\n      }\n    }\n\n    function listen(uid) {\n      unsub = db.collection('chats').where('members', 'array-contains', uid).onSnapshot(function (snap) {\n        STK = {};\n        snap.docs.forEach(function (d) {\n          var x = d.data();\n          STK[d.id] = x.st || {};\n          if (!(x.plug && x.plug[uid])) db.collection('chats').doc(d.id).update({ ['plug.' + uid]: true }).catch(function () {});\n        });\n        paint();\n      }, function () {});\n    }\n\n    // Засчитываем текстовое сообщение, когда пользователь его отправляет\n    api.on(document, 'submit', function (e) {\n      var f = document.getElementById('f-msg'), inp = document.getElementById('m-text');\n      if (!f || e.target !== f || !inp || !inp.value.trim()) return;\n      var p = L.peer, uid = L.uid;\n      if (!p || !p.id || p.fav || !uid || p.id === uid) return;\n      var ref = db.collection('chats').doc(cidOf(uid, p.id)), t = today();\n      db.runTransaction(function (tx) {\n        return tx.get(ref).then(function (s) {\n          var st = (s.exists && s.data().st) || {};\n          if (st[uid] === t) return;\n          var up = {};\n          up['st.' + uid] = t;\n          if (st[p.id] === t && st.done !== t) {\n            var gap = st.done ? gapDays(st.done, t) : 999;\n            // Продолжаем серию, если пропуск не длиннее MAX_GAP, иначе начинаем заново\n            up['st.c'] = (st.c && gap <= MAX_GAP) ? st.c + 1 : 1;\n            up['st.done'] = t;\n          }\n          if (s.exists) tx.update(ref, up);\n          else tx.set(ref, { st: { [uid]: t } }, { merge: true });\n        });\n      }).catch(function () {});\n      // Приглашение: если у собеседника плагина нет, присылаем карточку «Установить» (не чаще раза в сутки)\n      ref.get().then(function (s) {\n        if (!s.exists) return;\n        var x = s.data(), inv = (x.inv && x.inv.streaks) || 0;\n        if ((x.plug && x.plug[p.id]) || Date.now() - inv < 86400000) return;\n        return ref.collection('messages').add({ from: uid, ts: Date.now(), plug: 'streaks' })\n          .then(function () { return ref.update({ ['inv.streaks']: Date.now() }); });\n      }).catch(function () {});\n    }, true);\n\n    applyCss();\n    var tick = api.every(function () {\n      if (!unsub && L.uid) listen(L.uid);\n      paint();\n    }, 1500);\n\n    return function () {\n      if (unsub) { unsub(); unsub = null; }\n      api.$$('.lp-stk').forEach(function (el) { el.remove(); });\n      api.removeCss('main');\n    };\n  },\n  settingChanged: function (k, v, api) {\n    var c = /^#[0-9a-f]{6}$/i.test(api.settings.get('color')) ? api.settings.get('color') : '#ff9a3c';\n    api.css(\n      '.lp-stk{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 8px;border-radius:10px;font:700 12px var(--font-body);' +\n      'background:' + c + '2e;color:' + c + ';vertical-align:middle;white-space:nowrap}' +\n      '.lp-stk.wait{background:rgba(255,255,255,.08);color:var(--muted)}' +\n      '.lp-stk.frozen{background:rgba(124,196,255,.16);color:#7cc4ff}'\n    );\n    api.$$('.lp-stk').forEach(function (el) { el.remove(); });\n  }\n});\n",
     settings: [ { key: 'showList', type: 'toggle', label: 'Показывать в списке чатов', default: true },
                 { key: 'showHeader', type: 'toggle', label: 'Показывать в шапке чата', default: true },
                 { key: 'color', type: 'color', label: 'Цвет огонька', default: '#ff9a3c' } ] } };
@@ -6174,7 +6175,7 @@ var BADGES = [
     if (a === 'delavs-ok') { var r = me(); if (!r) return; r.photo = ''; r.avs = []; UC[cur] = r; saveUser({ photo: '', avs: [] }); closeSheet(); paintMe(); toast('Аватарки удалены'); return; }
     if (a === 'avset') { var r2 = me(), im = (r2.avs || [])[+el.dataset.i]; if (!im || !safeImg(im)) return; r2.photo = im; UC[cur] = r2; saveUser({ photo: im }); closeSheet(); paintMe(); toast('Аватарка выбрана'); return; }
     if (a === 'avadd') { closeSheet(); setTimeout(function () { var b = $('#s-photo'); if (b) b.click(); }, 260); return; }
-    if (a === 'auto' || a === 'accs' || a === 'dev') { if (window.LXP && LXP.open) LXP.open(a); return; }
+    if (a === 'auto' || a === 'accs' || a === 'dev' || a === 'lab') { if (window.LXP && LXP.open) LXP.open(a); return; }
     if (a === 'soon') { toast(el.dataset.t || 'Скоро появится'); return; }
     if (a === 'banner') { bannerMenu(); return; }
     if (a === 'bnpick') { closeSheet(); setTimeout(pickBanner, 260); return; }
@@ -7136,9 +7137,10 @@ var BADGES = [
       if (day !== prev) { prev = day; sep = '<div class="gx-day">' + gxDay(ts) + '</div>'; }
       var isNew = !q && !GX.shown[m.id]; GX.shown[m.id] = 1;
       var pn = g.pin && g.pin.id === m.id;
-      return sep + '<div class="gx-m' + (mine && !post ? ' me' : '') + (post ? ' post' : '') + (isNew ? ' gx-new' : '') + '" data-gxm="' + esc(m.id) + '">' + (post ? '<span class="gx-n">' + esc(g.name) + '</span>' : (!mine ? '<span class="gx-n">' + esc(m.name || 'Участник') + '</span>' : '')) + (pn ? '<span class="gx-pn">📌 закреплено</span>' : '') + gxHl(m.text, q) + '<span class="gx-tm">' + fmtTime(m.ts) + '</span>' + gxRd(g, m, mine, post) + '</div>';
+      return sep + '<div class="gx-m' + (mine && !post ? ' me' : '') + (post ? ' post' : '') + (isNew ? ' gx-new' : '') + '" data-gxm="' + esc(m.id) + '">' + (post ? '<span class="gx-n">' + esc(g.name) + '</span>' : (!mine ? '<span class="gx-n">' + esc(m.name || 'Участник') + '</span>' : '')) + (pn ? '<span class="gx-pn">📌 закреплено</span>' : '') + (m.reply ? '<div class="gx-q"><b>' + esc(m.reply.name || '') + '</b>' + esc(String(m.reply.text || '').slice(0, 80)) + '</div>' : '') + gxHl(m.text, q) + gxRxs(m) + gxCmBtn(m) + '<span class="gx-tm">' + fmtTime(m.ts) + '</span>' + gxRd(g, m, mine, post) + '</div>';
     }).join('');
     if (near) box.scrollTop = box.scrollHeight;
+    gxRpPaint();
     gxDownBtn();
   }
   function gxSend() {
@@ -7147,10 +7149,83 @@ var BADGES = [
     if (offline()) { toast(NET_MSG); return; }
     var t = i.value.trim(); if (!t) return; i.value = '';
     var ts = Date.now(), ref = db.collection('groups').doc(g.id), nm = (me() || {}).name || cur;
-    ref.collection('messages').add({ from: uid, name: nm, text: t, ts: ts })
+    var rp = (GX.reply && GX.reply.gid === g.id) ? { id: GX.reply.id, name: GX.reply.name, text: GX.reply.text } : null;
+    GX.reply = null; gxRpPaint();
+    ref.collection('messages').add({ from: uid, name: nm, text: t, ts: ts, reply: rp })
       .then(function () { return ref.update({ last: t.slice(0, 80), lastTs: ts, lastFrom: uid, lastName: nm }); })
-      .catch(function (e) { i.value = t; toast(gxErr(e)); });
+      .catch(function (e) { i.value = t; GX.reply = rp; gxRpPaint(); toast(gxErr(e)); });
     i.focus();
+  }
+  /* --- реакции и ответы в группах и каналах --- */
+  var RX_EMOJI = ['👍', '❤️', '😂', '😮', '😢'];
+  function gxRxRow(id) { return '<div class="gx-rxrow">' + RX_EMOJI.map(function (e) { return '<button type="button" class="gx-rxb" data-gxa="react" data-id="' + esc(id) + '" data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>'; }
+  function gxRxs(m) {
+    var r = m.reactions || {}, h = '';
+    Object.keys(r).forEach(function (e) { var a = r[e] || []; if (a.length) h += '<button type="button" class="gx-rc' + (a.indexOf(uid) > -1 ? ' on' : '') + '" data-gxa="react" data-id="' + esc(m.id) + '" data-e="' + esc(e) + '">' + esc(e) + ' ' + a.length + '</button>'; });
+    return h ? '<div class="gx-rcs">' + h + '</div>' : '';
+  }
+  function gxReact(id, e) {
+    if (!GX.cur || !e) return;
+    var m = null; GX.msgs.forEach(function (x) { if (x.id === id) m = x; }); if (!m) return;
+    var mine = ((m.reactions || {})[e] || []).indexOf(uid) > -1, up = {};
+    up['reactions.' + e] = mine ? FV.arrayRemove(uid) : FV.arrayUnion(uid);
+    closeSheet();
+    db.collection('groups').doc(GX.cur.id).collection('messages').doc(id).update(up).catch(function (er) { toast(gxErr(er)); });
+  }
+  function gxRpPaint() {
+    var f = $('#gx-foot'); if (!f || !f.parentNode) return;
+    var r = GX.reply; if (r && (!GX.cur || r.gid !== GX.cur.id)) { GX.reply = null; r = null; }
+    var el = $('#gx-rp');
+    if (!el) { el = document.createElement('div'); el.id = 'gx-rp'; el.className = 'gx-rp'; f.parentNode.insertBefore(el, f); }
+    el.hidden = !r;
+    el.innerHTML = r ? '<div class="gx-rpt"><b>Ответ: ' + esc(r.name) + '</b><span>' + esc(r.text) + '</span></div><button type="button" class="gx-rpx" data-gxa="rpx" aria-label="Отменить">✕</button>' : '';
+  }
+  function gxSetReply(id) {
+    var m = null; GX.msgs.forEach(function (x) { if (x.id === id) m = x; });
+    if (!m || !GX.cur) return;
+    GX.reply = { gid: GX.cur.id, id: id, name: m.name || 'Участник', text: String(m.text || '').slice(0, 80) };
+    gxRpPaint(); var i = $('#gx-in'); if (i) i.focus();
+  }
+  /* --- комментарии под сообщениями групп и каналов --- */
+  var CM = { unsub: null };
+  function gxCmBtn(m) { return '<button type="button" class="gx-cmb" data-gxa="cmopen" data-id="' + esc(m.id) + '">💬 ' + (m.cc || 0) + '</button>'; }
+  function gxCmOpen(id) {
+    var g = GX.cur, m = null; GX.msgs.forEach(function (x) { if (x.id === id) m = x; });
+    if (!g || !m) return;
+    if (CM.unsub) { CM.unsub(); CM.unsub = null; }
+    openSheet('<div class="grab"></div><h2>Комментарии</h2>' +
+      '<div class="gx-cmq"><b>' + esc(m.name || g.name || 'Участник') + '</b>' + esc(String(m.text || '').slice(0, 200)) + '</div>' +
+      '<div class="gx-cml" id="gx-cml"><div class="gx-cme">Загрузка…</div></div>' +
+      (g.joined
+        ? '<div class="gx-cmin"><input id="gx-cmi" maxlength="1000" autocomplete="off" placeholder="Комментарий"><button class="gx-send" type="button" data-gxa="cmsend" data-id="' + esc(id) + '" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M5 12l14-7-5 14-2-6z"/></svg></button></div>'
+        : '<div class="gx-cme">Вступите, чтобы комментировать.</div>'));
+    var ref = db.collection('groups').doc(g.id).collection('messages').doc(id).collection('comments');
+    CM.unsub = ref.orderBy('ts').limitToLast(200).onSnapshot(function (s) {
+      var h = '';
+      s.forEach(function (d) {
+        var c = d.data() || {}, mine = c.from === uid;
+        h += '<div class="gx-cmc' + (mine ? ' me' : '') + '"' + (mine ? ' data-gxa="cmdel" data-id="' + esc(id) + '" data-cid="' + esc(d.id) + '"' : '') + '><span class="gx-cmn">' + esc(c.name || 'Участник') + '</span>' + esc(c.text || '') + '<span class="gx-cmt">' + fmtTime(c.ts) + '</span></div>';
+      });
+      var box = $('#gx-cml'); if (!box) return;
+      box.innerHTML = h || '<div class="gx-cme">Комментариев пока нет.</div>';
+      box.scrollTop = box.scrollHeight;
+    }, function (e) { toast(gxErr(e)); });
+  }
+  function gxCmSend(id) {
+    var i = $('#gx-cmi'), g = GX.cur; if (!i || !g || !g.joined) return;
+    var t = i.value.trim(); if (!t) return; i.value = '';
+    if (offline()) { toast(NET_MSG); i.value = t; return; }
+    var ref = db.collection('groups').doc(g.id).collection('messages').doc(id);
+    ref.collection('comments').add({ from: uid, name: (me() || {}).name || cur, text: t, ts: Date.now() })
+      .then(function () { return ref.update({ cc: FV.increment(1) }); })
+      .catch(function (e) { i.value = t; toast(gxErr(e)); });
+  }
+  function gxCmDel(id, cid) {
+    var g = GX.cur; if (!g || !confirm('Удалить комментарий?')) return;
+    var ref = db.collection('groups').doc(g.id).collection('messages').doc(id);
+    ref.collection('comments').doc(cid).delete()
+      .then(function () { return ref.update({ cc: FV.increment(-1) }); })
+      .catch(function (e) { toast(gxErr(e)); });
   }
   function gxJoin() {
     var g = GX.cur; if (!g || !db) return;
@@ -7162,7 +7237,7 @@ var BADGES = [
   function gxMsgMenu(id) {
     var g = GX.cur, m = null; GX.msgs.forEach(function (x) { if (x.id === id) m = x; }); if (!g || !m) return;
     var can = m.from === uid || gxIsAdm(g);
-    openSheet('<div class="grab"></div><div class="acts"><button class="btn ghost" type="button" data-gxa="mcopy" data-id="' + esc(id) + '">Копировать текст</button>' + (gxIsAdm(g) ? '<button class="btn ghost" type="button" data-gxa="' + (g.pin && g.pin.id === id ? 'unpin' : 'pin') + '" data-id="' + esc(id) + '">' + (g.pin && g.pin.id === id ? 'Открепить' : 'Закрепить') + '</button>' : '') + (can ? '<button class="btn ghost danger" type="button" data-gxa="mdel" data-id="' + esc(id) + '">Удалить</button>' : '') + '<button class="btn ghost" type="button" data-close>Отмена</button></div>');
+    openSheet('<div class="grab"></div><div class="acts">' + gxRxRow(id) + '<button class="btn ghost" type="button" data-gxa="reply" data-id="' + esc(id) + '">Ответить</button><button class="btn ghost" type="button" data-gxa="mcopy" data-id="' + esc(id) + '">Копировать текст</button>' + (gxIsAdm(g) ? '<button class="btn ghost" type="button" data-gxa="' + (g.pin && g.pin.id === id ? 'unpin' : 'pin') + '" data-id="' + esc(id) + '">' + (g.pin && g.pin.id === id ? 'Открепить' : 'Закрепить') + '</button>' : '') + (can ? '<button class="btn ghost danger" type="button" data-gxa="mdel" data-id="' + esc(id) + '">Удалить</button>' : '') + '<button class="btn ghost" type="button" data-close>Отмена</button></div>');
   }
 
   /* --- создание --- */
@@ -7326,6 +7401,12 @@ var BADGES = [
       else if (a === 'pin') { var pm = null; GX.msgs.forEach(function (x) { if (x.id === id) pm = x; }); if (pm) { var pv = { id: id, text: String(pm.text || '').slice(0, 100) }; closeSheet(); gxUpd({ pin: pv }, 'Сообщение закреплено', function () { if (GX.cur) { GX.cur.pin = pv; gxPinBar(); gxRender(); } }); } }
       else if (a === 'unpin') { closeSheet(); gxUpd({ pin: null }, 'Сообщение откреплено', function () { if (GX.cur) { GX.cur.pin = null; gxPinBar(); gxRender(); } }); }
       else if (a === 'mcopy') { var mm = null; GX.msgs.forEach(function (x) { if (x.id === id) mm = x; }); closeSheet(); if (mm) gxCopy(mm.text || ''); }
+      else if (a === 'react') gxReact(id, el.dataset.e);
+      else if (a === 'reply') { closeSheet(); gxSetReply(id); }
+      else if (a === 'rpx') { GX.reply = null; gxRpPaint(); }
+      else if (a === 'cmopen') gxCmOpen(id);
+      else if (a === 'cmsend') gxCmSend(id);
+      else if (a === 'cmdel') gxCmDel(id, el.dataset.cid);
       else if (a === 'mdel') { closeSheet(); if (GX.cur) db.collection('groups').doc(GX.cur.id).collection('messages').doc(id).delete().catch(function (er) { toast(gxErr(er)); }); }
       return;
     }
@@ -9437,22 +9518,39 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
   var OWNER = 'arti_rbx15052';
   var IMG_RE = /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+\/=]+$/;
   var FV = firebase.firestore.FieldValue;
-  var T = null, TAB = 'target', ROLE = null, DEVS = null;
+  var T = null, TAB = 'target', ME = null, DEVS = {}, CONT = null, ROLEUSER = null, SELF = null;
+
+  var PERMS = [
+    ['lum', 'Lumies', '🪙', 'Выдавать и забирать Lumies'],
+    ['star', 'Звёзды', '⭐', 'Выдавать и забирать звёзды'],
+    ['prem', 'Premium', '💎', 'Выдавать и забирать Premium'],
+    ['bdgive', 'Галочки', '🏅', 'Выдавать и забирать галочки'],
+    ['bdmake', 'Создание галочек', '🎨', 'Создавать новые галочки из фото'],
+    ['bddel', 'Удаление галочек', '🗑', 'Удалять галочки целиком'],
+    ['grp', 'Группы и каналы', '📣', 'Выдавать права и галочки группам и каналам']
+  ];
+  var COL = ['#8f6ee8', '#3b9cff', '#ffd166', '#4fd19a', '#ff6b7f', '#ffffff'];
 
   function $(s) { return document.querySelector(s); }
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function num(id) { return Math.floor(+(($(id) || {}).value) || 0); }
-  function fail(e) { L.toast('Не получилось: ' + ((e && e.message) || 'нет прав. Проверьте правила Firestore')); }
+  function fail(e) {
+    var code = e && e.code;
+    L.toast(code === 'permission-denied' ? 'Нет прав в базе. Проверьте правила Firestore' : 'Не получилось: ' + ((e && e.message) || 'ошибка'));
+  }
   function isOwner() { return L.cur === OWNER; }
-  function owner() { return isOwner(); }
-  /* уровень: owner / full / limited / null */
-  function level() { return isOwner() ? 'owner' : ROLE; }
-  function can(act) {
-    var lv = level(); if (!lv) return false;
-    if (act === 'badge') return true;
-    if (act === 'roles') return lv === 'owner';
-    return lv === 'owner' || lv === 'full';
+  function allOn() { var o = {}; PERMS.forEach(function (p) { o[p[0]] = true; }); return o; }
+  function copyPerms(src) { var o = {}; PERMS.forEach(function (p) { o[p[0]] = !!(src && src[p[0]]); }); return o; }
+  function myPerms() { return isOwner() ? allOn() : (ME ? ME.perms : copyPerms(null)); }
+  function has(k) { return !!myPerms()[k]; }
+  function inPanel() { return isOwner() || PERMS.some(function (p) { return has(p[0]); }); }
+  function anyOn(pm) { return PERMS.some(function (p) { return pm[p[0]]; }); }
+  function countOn(pm) { return PERMS.filter(function (p) { return pm[p[0]]; }).length; }
+  function devRef(uid) { return L.db.collection('devs').doc(uid); }
+  function normDev(d) {
+    if (!d) return null;
+    var perms = d.perms ? copyPerms(d.perms) : copyPerms(d.level === 'full' ? allOn() : d.level === 'limited' ? { bdgive: true } : null);
+    return { perms: perms, name: d.name || '', nick: d.nick || '' };
   }
 
   /* ---------- стиль ---------- */
@@ -9467,7 +9565,7 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
       '.dv-hero h2{margin:0 0 4px}.dv-hero .sub{margin:0;opacity:.85}' +
       '.dv-chip{display:inline-block;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.28)}' +
       '.dv-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}' +
-      '.dv-st{background:rgba(0,0,0,.25);border-radius:16px;padding:10px;text-align:center;transition:transform .2s}.dv-st:active{transform:scale(.97)}.dv-st b{display:block;font-size:19px;transition:opacity .25s}.dv-st small{opacity:.8}' +
+      '.dv-st{background:rgba(0,0,0,.25);border-radius:16px;padding:10px;text-align:center;transition:transform .2s}.dv-st:active{transform:scale(.97)}.dv-st b{display:block;font-size:19px}.dv-st small{opacity:.8}' +
       '.dv-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.dv-tabs::-webkit-scrollbar{display:none}' +
       '.dv-tab{flex:none;border:0;border-radius:999px;padding:9px 16px;background:var(--surface-2);color:var(--fg);font-weight:700;font-size:13px;cursor:pointer;transition:background .3s,color .3s,transform .15s,box-shadow .3s}' +
       '.dv-tab:active{transform:scale(.94)}.dv-tab.on{background:var(--accent);color:var(--on-accent);box-shadow:0 8px 18px -8px rgba(var(--glow),.9)}' +
@@ -9477,7 +9575,8 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
       '.dv-row .dv-grow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dv-row small{color:var(--muted)}' +
       '.dv-ic{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:var(--surface);font-size:19px;flex:none;transition:transform .3s cubic-bezier(.3,1.5,.5,1)}.dv-row:hover .dv-ic{transform:rotate(-8deg) scale(1.08)}' +
       '.dv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
-      '.dv-btn{border:0;border-radius:16px;padding:12px 10px;font-weight:700;font-size:14px;background:var(--surface);color:var(--fg);cursor:pointer;text-align:center;transition:transform .15s cubic-bezier(.3,1.4,.6,1),box-shadow .25s,filter .25s,background .25s;-webkit-tap-highlight-color:transparent}' +
+      '.dv-grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.dv-grid3 .dv-btn{padding:10px 6px;font-size:13px}' +
+      '.dv-btn{border:0;border-radius:16px;padding:12px 10px;font-weight:700;font-size:14px;background:var(--surface);color:var(--fg);cursor:pointer;text-align:center;transition:transform .15s cubic-bezier(.3,1.4,.6,1),box-shadow .25s,filter .25s,background .25s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
       '.dv-btn:hover{filter:brightness(1.08)}' +
       '.dv-btn:active{transform:scale(.94)}' +
       '.dv-btn.pri{background:linear-gradient(135deg,var(--accent),rgb(var(--acc2)));color:var(--on-accent);box-shadow:0 10px 22px -10px rgba(var(--glow),.95)}' +
@@ -9486,11 +9585,18 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
       '.dv-in:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(var(--acc),.18)}' +
       '.dv-bd{display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:var(--surface);animation:dvIn .4s cubic-bezier(.2,.8,.2,1) both;transition:transform .2s}' +
       '.dv-bd:active{transform:scale(.985)}' +
+      '.dv-pick{width:100%;border:0;color:var(--fg);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
       '.dv-bd .dv-grow{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.dv-bd .dv-grow small{font-weight:400;opacity:.7}' +
       '.dv-ok{color:#4fd19a;font-size:12px;font-weight:800}' +
+      '.dv-sw{width:54px;height:32px;border-radius:999px;border:0;background:var(--surface-2);position:relative;flex:none;cursor:pointer;transition:background .3s;box-shadow:inset 0 0 0 1.5px var(--line);-webkit-tap-highlight-color:transparent}' +
+      '.dv-sw i{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .35s cubic-bezier(.3,1.4,.5,1),width .2s;box-shadow:0 2px 6px rgba(0,0,0,.3)}' +
+      '.dv-sw.on{background:linear-gradient(135deg,var(--accent),rgb(var(--acc2)));box-shadow:none}' +
+      '.dv-sw.on i{transform:translateX(22px)}' +
+      '.dv-sw:active i{width:30px}.dv-sw.on:active i{transform:translateX(16px)}' +
       '.dv-confirm{text-align:center;padding:10px 4px;animation:dvIn .4s cubic-bezier(.2,.8,.2,1) both}.dv-confirm .dv-big{font-size:48px;display:inline-block;animation:dvPop .6s cubic-bezier(.3,1.6,.5,1) both}' +
       '.dv-confirm p{font-size:16px;line-height:1.45;margin:10px 0 16px}' +
-      '@media (prefers-reduced-motion:reduce){.dv-hero,.dv-card,.dv-row,.dv-bd,.dv-confirm,.dv-confirm .dv-big{animation:none!important}.dv-btn,.dv-tab,.dv-ic,.dv-bd{transition:none!important}}';
+      '@media (prefers-reduced-motion:reduce){.dv-hero,.dv-card,.dv-row,.dv-bd,.dv-confirm,.dv-confirm .dv-big{animation:none!important}.dv-btn,.dv-tab,.dv-ic,.dv-bd,.dv-sw i{transition:none!important}}';
     document.head.appendChild(s);
   }
 
@@ -9507,8 +9613,7 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
       s.forEach(function (d) { var b = d.data(); if (!okBadge(b)) return; if (!list.some(function (x) { return x.id === b.id; })) list.push(mkDef(b)); });
     }).catch(function () {});
   }
-  function customBadges() { return L.badges().filter(function (b) { return /^cb/.test(b.id); }); }
-  function catalog() { return L.badges().filter(function (b) { return b.id !== 'premium' && b.id !== 'creator'; }); }
+  function catalog() { return L.badges().filter(function (b) { return b.id !== 'creator'; }); }
   function squarePng(f, size) {
     return new Promise(function (res, rej) {
       var im = new Image(); im.onerror = function () { rej(new Error('картинка не открылась')); };
@@ -9532,7 +9637,7 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
       '<input class="dv-in" id="dv-bn" maxlength="40" placeholder="Название галочки"><div style="height:8px"></div>' +
       '<input class="dv-in" id="dv-bd" maxlength="300" placeholder="Текст при нажатии"><div style="height:12px"></div>' +
       '<button class="dv-btn pri" style="width:100%" type="button" id="dv-bsave">Создать галочку</button><div style="height:8px"></div>' +
-      '<button class="dv-btn" style="width:100%" type="button" data-dt="badges">Назад</button>');
+      '<button class="dv-btn" style="width:100%" type="button" data-dt="tab:badges">Назад</button>');
     var btn = $('#dv-bsave'); if (!btn) return;
     btn.addEventListener('click', function () {
       var name = String(($('#dv-bn') || {}).value || '').trim(), desc = String(($('#dv-bd') || {}).value || '').trim();
@@ -9569,44 +9674,178 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
       });
     });
   }
-  function contacts() {
+
+  /* ---------- контакты: с сервера, а не из DOM ---------- */
+  function domContacts() {
     var out = [], seen = {};
     document.querySelectorAll('#chat-list .chat[data-open]').forEach(function (r) {
       var id = r.getAttribute('data-open'), nm = r.querySelector('.name');
       if (!id || seen[id] || id === L.uid) return; seen[id] = 1;
-      out.push({ id: id, name: nm ? nm.textContent.trim() : 'Друг' });
+      out.push({ id: id, name: nm ? nm.textContent.trim() : 'Друг', nick: '' });
     });
     return out;
   }
+  function contacts() { return CONT && CONT.length ? CONT : domContacts(); }
+  function loadContacts() {
+    if (!L.db || !L.uid) return Promise.resolve(contacts());
+    return L.db.collection('chats').where('members', 'array-contains', L.uid).get().then(function (s) {
+      var ids = [];
+      s.forEach(function (d) {
+        ((d.data() || {}).members || []).forEach(function (m) { if (typeof m === 'string' && m !== L.uid && ids.indexOf(m) < 0) ids.push(m); });
+      });
+      return Promise.all(ids.map(function (id) {
+        return L.db.collection('users').doc(id).get().then(function (u) {
+          var x = u.data() || {}; return { id: id, name: x.name || x.nick || 'Пользователь', nick: x.nick || '' };
+        }).catch(function () { return null; });
+      }));
+    }).then(function (arr) { CONT = arr.filter(Boolean); return contacts(); })
+      .catch(function () { return contacts(); });
+  }
+  function personOf(uid) {
+    if (ROLEUSER && ROLEUSER.id === uid) return ROLEUSER;
+    if (DEVS[uid]) return { id: uid, name: DEVS[uid].name || 'Пользователь', nick: DEVS[uid].nick || '' };
+    var c = (CONT || []).filter(function (x) { return x.id === uid; })[0];
+    if (c) return { id: uid, name: c.name, nick: c.nick || '' };
+    return { id: uid, name: 'Пользователь', nick: '' };
+  }
+  function loadSelf() {
+    return L.db.collection('users').doc(L.uid).get().then(function (d) {
+      SELF = (d.data() || {}).badges || [];
+    }).catch(function () { SELF = SELF || []; });
+  }
+  function selfBadgesHtml() {
+    var list = SELF || [], h = '<div class="dv-sec">Мои галочки: можно убрать и вернуть</div><div class="dv-card">';
+    catalog().forEach(function (b) {
+      var on = list.indexOf(b.id) >= 0;
+      h += '<div class="dv-bd"><span class="dv-grow">' + esc(b.name) + (on ? ' <span class="dv-ok">✓ есть</span>' : '') + '</span>' +
+        '<button class="dv-btn ' + (on ? 'bad' : 'pri') + '" type="button" data-dt="self:' + (on ? '-' : '+') + ':' + esc(b.id) + '">' + (on ? 'Убрать' : 'Вернуть') + '</button></div>';
+    });
+    return h + '</div>';
+  }
   function loadDevs() {
-    return L.db.collection('devs').get().then(function (s) { DEVS = {}; s.forEach(function (d) { DEVS[d.id] = d.data(); }); }).catch(function () { DEVS = DEVS || {}; });
+    return L.db.collection('devs').get().then(function (s) {
+      DEVS = {};
+      s.forEach(function (d) { var x = normDev(d.data()); if (x && anyOn(x.perms)) DEVS[d.id] = x; });
+    }).catch(function () {});
+  }
+  function loadMe() {
+    return devRef(L.uid).get().then(function (d) {
+      ME = d.exists ? normDev(d.data()) : null;
+      window.LXP_DEV = inPanel() ? (isOwner() ? 'owner' : 'dev') : null;
+    }).catch(function () {});
+  }
+
+  /* ---------- подарки: анимация у получателя (онлайн сразу, офлайн при входе) ---------- */
+  function sendGift(uid, g) {
+    if (!uid || !L.db) return Promise.resolve();
+    return L.db.collection('gifts').add({
+      to: uid, from: L.uid, fromNick: L.cur || '', kind: g.kind || '', icon: g.icon || '🎁',
+      title: g.title || 'Подарок', text: g.text || '', seen: false, ts: Date.now()
+    }).catch(function () { L.toast('Подарок не отправился. Проверьте правила Firestore'); });
+  }
+  var QUEUE = [], SHOWN = {}, PLAYING = false, GIFT_ON = false;
+  function listenGifts() {
+    if (GIFT_ON || !L.db || !L.uid) return;
+    GIFT_ON = true;
+    L.db.collection('gifts').where('to', '==', L.uid).where('seen', '==', false).onSnapshot(function (s) {
+      s.docChanges().forEach(function (ch) {
+        if (ch.type !== 'added' || SHOWN[ch.doc.id]) return;
+        SHOWN[ch.doc.id] = 1; QUEUE.push({ id: ch.doc.id, g: ch.doc.data() });
+      });
+      nextGift();
+    }, function (err) { GIFT_ON = false; if (err && err.code === 'permission-denied') L.toast('Подарки: нет доступа. Опубликуйте правила Firestore'); });
+  }
+  function nextGift() {
+    if (PLAYING || !QUEUE.length) return;
+    PLAYING = true;
+    var it = QUEUE.shift();
+    playGift(it.g, function () {
+      L.db.collection('gifts').doc(it.id).update({ seen: true }).catch(function () {});
+      PLAYING = false;
+      setTimeout(nextGift, 350);
+    });
+  }
+  function giftCss() {
+    if (document.getElementById('gift-css')) return;
+    var s = document.createElement('style'); s.id = 'gift-css';
+    s.textContent =
+      '@keyframes gfFade{from{opacity:0}to{opacity:1}}' +
+      '@keyframes gfRise{from{opacity:0;transform:translateY(60px) scale(.85)}to{opacity:1;transform:none}}' +
+      '@keyframes gfPop{0%{transform:scale(0) rotate(-30deg)}65%{transform:scale(1.25) rotate(8deg)}100%{transform:scale(1) rotate(0)}}' +
+      '@keyframes gfBob{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-10px) rotate(5deg)}}' +
+      '@keyframes gfFall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(115vh) rotate(720deg);opacity:.9}}' +
+      '@keyframes gfGlow{0%,100%{box-shadow:0 30px 80px -20px rgba(143,110,232,.7)}50%{box-shadow:0 30px 110px -10px rgba(59,156,255,.9)}}' +
+      '.gf-ov{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(10,8,20,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:gfFade .3s ease both;padding:16px;box-sizing:border-box;transition:opacity .3s}' +
+      '.gf-ov.out{opacity:0}' +
+      '.gf-conf{position:absolute;inset:0;overflow:hidden;pointer-events:none}' +
+      '.gf-conf i{position:absolute;top:-16px;width:9px;height:14px;border-radius:3px;animation:gfFall 3s linear both}' +
+      '.gf-card{position:relative;width:min(340px,92vw);text-align:center;border-radius:28px;padding:26px 22px 22px;background:var(--surface,#1d1b2b);color:var(--fg,#fff);animation:gfRise .6s cubic-bezier(.2,1.2,.3,1) both,gfGlow 2.6s ease-in-out .6s infinite}' +
+      '.gf-ic{font-size:72px;line-height:1;display:inline-block;animation:gfPop .7s cubic-bezier(.3,1.6,.5,1) .15s both,gfBob 2.6s ease-in-out 1s infinite}' +
+      '.gf-card h2{margin:14px 0 6px;font-size:22px}' +
+      '.gf-card p{margin:0 0 6px;font-size:16px;opacity:.92;line-height:1.4}' +
+      '.gf-card small{opacity:.7}' +
+      '.gf-btn{margin-top:18px;width:100%;border:0;border-radius:16px;padding:14px;font-weight:800;font-size:16px;color:#fff;background:linear-gradient(135deg,#8f6ee8,#3b9cff);cursor:pointer;transition:transform .15s}' +
+      '.gf-btn:active{transform:scale(.95)}' +
+      '@media (prefers-reduced-motion:reduce){.gf-ov,.gf-card,.gf-ic,.gf-conf i{animation:none!important}}';
+    document.head.appendChild(s);
+  }
+  function playGift(g, done) {
+    giftCss();
+    var conf = '';
+    for (var i = 0; i < 48; i++) {
+      conf += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;animation-delay:' + (Math.random() * 0.7).toFixed(2) +
+        's;animation-duration:' + (2.2 + Math.random() * 1.8).toFixed(2) + 's;background:' + COL[i % COL.length] +
+        ';transform:rotate(' + Math.floor(Math.random() * 360) + 'deg)"></i>';
+    }
+    var ov = document.createElement('div'); ov.className = 'gf-ov';
+    ov.innerHTML = '<div class="gf-conf">' + conf + '</div><div class="gf-card" role="dialog">' +
+      '<div class="gf-ic">' + esc(g.icon || '🎁') + '</div><h2>' + esc(g.title || 'Подарок') + '</h2>' +
+      '<p>' + esc(g.text || '') + '</p>' + (g.fromNick ? '<small>от @' + esc(g.fromNick) + '</small>' : '') +
+      '<button type="button" class="gf-btn">Круто!</button></div>';
+    document.body.appendChild(ov);
+    try { if (navigator.vibrate) navigator.vibrate([30, 60, 30, 60, 120]); } catch (e) {}
+    try { if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification(g.title || 'LumoChat', { body: g.text || '' }); } catch (e) {}
+    var closed = false;
+    function close() {
+      if (closed) return; closed = true;
+      ov.classList.add('out');
+      setTimeout(function () { ov.remove(); done(); }, 320);
+    }
+    ov.querySelector('.gf-btn').addEventListener('click', close);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    setTimeout(close, 12000);
   }
 
   /* ---------- окно подтверждения «Да / Нет» ---------- */
-  function confirmBox(icon, title, text, act) {
+  function confirmBox(icon, title, text, act, back) {
     L.openSheet('<div class="grab"></div><div class="dv-confirm"><div class="dv-big">' + icon + '</div><h2>' + esc(title) + '</h2>' +
       '<p>' + esc(text) + '</p><div class="dv-grid"><button class="dv-btn pri" type="button" id="dv-yes">Да</button>' +
       '<button class="dv-btn" type="button" id="dv-no">Нет</button></div></div>');
     var y = $('#dv-yes'), n = $('#dv-no');
     if (y) y.addEventListener('click', function () { act(); });
-    if (n) n.addEventListener('click', function () { L.toast('Отменено'); mainSheet(); });
+    if (n) n.addEventListener('click', function () { L.toast('Отменено'); (back || mainSheet)(); });
   }
   function whoTxt() { return T.kind === 'user' ? (T.nick ? '@' + T.nick : T.name) : 'группе «' + T.name + '»'; }
   function refresh() {
     if (!T) return mainSheet();
-    var ref = T.kind === 'user' ? L.db.collection('users').doc(T.id) : L.db.collection('groups').doc(T.id);
-    ref.get().then(function (d) { T.data = d.data() || {}; mainSheet(); }).catch(function () { mainSheet(); });
+    var r = T.kind === 'user' ? L.db.collection('users').doc(T.id) : L.db.collection('groups').doc(T.id);
+    r.get().then(function (d) { T.data = d.data() || {}; mainSheet(); }).catch(function () { mainSheet(); });
   }
-  function write(f, msg) {
-    var ref = T.kind === 'user' ? L.db.collection('users').doc(T.id) : L.db.collection('groups').doc(T.id);
-    return ref.update(f).then(function () { if (msg) L.toast(msg); refresh(); }).catch(fail);
+  function write(f, msg, g) {
+    var r = T.kind === 'user' ? L.db.collection('users').doc(T.id) : L.db.collection('groups').doc(T.id);
+    return r.update(f).then(function () {
+      var sent = g && T.kind === 'user';
+      if (sent) sendGift(T.id, g);
+      if (msg) L.toast(sent ? msg + ' · подарок отправлен' : msg);
+      refresh();
+    }).catch(fail);
   }
 
-  /* ---------- вкладки ---------- */
+  /* ---------- вкладки и экраны ---------- */
   function tabsHtml() {
     var list = [['target', 'Выдать']];
-    list.push(['badges', 'Галочки']);
-    if (level() === 'owner') list.push(['roles', 'Права']);
+    if (has('bdgive') || has('bdmake') || has('bddel')) list.push(['badges', 'Галочки']);
+    if (isOwner()) list.push(['roles', 'Права']);
     return '<div class="dv-tabs">' + list.map(function (t) {
       return '<button class="dv-tab' + (TAB === t[0] ? ' on' : '') + '" type="button" data-dt="tab:' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -9616,68 +9855,97 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
     h += '<div class="dv-card"><div class="dv-row"><div class="dv-ic">' + (T.kind === 'user' ? '👤' : '📣') + '</div>' +
       '<div class="dv-grow"><b>' + esc(T.name) + '</b><small>' + (T.kind === 'user' ? '@' + esc(T.nick || '') : 'группа или канал') + '</small></div>' +
       '<button class="dv-btn" type="button" data-dt="clear">Сменить</button></div></div>';
-    if (T.kind === 'user' && can('lum')) {
-      h += '<div class="dv-sec">Lumies</div><div class="dv-card"><input class="dv-in" id="dv-lum" type="number" placeholder="сколько Lumies">' +
+    if (T.kind === 'user') {
+      if (has('lum')) h += '<div class="dv-sec">Lumies</div><div class="dv-card"><input class="dv-in" id="dv-lum" type="number" placeholder="сколько Lumies">' +
         '<div class="dv-grid"><button class="dv-btn pri" type="button" data-dv="lum:+">＋ Выдать</button><button class="dv-btn bad" type="button" data-dv="lum:-">− Забрать</button></div></div>';
-      h += '<div class="dv-sec">Звёзды</div><div class="dv-card"><input class="dv-in" id="dv-star" type="number" placeholder="сколько звёзд">' +
+      if (has('star')) h += '<div class="dv-sec">Звёзды</div><div class="dv-card"><input class="dv-in" id="dv-star" type="number" placeholder="сколько звёзд">' +
         '<div class="dv-grid"><button class="dv-btn pri" type="button" data-dv="star:+">＋ Выдать</button><button class="dv-btn bad" type="button" data-dv="star:-">− Забрать</button></div></div>';
-      h += '<div class="dv-sec">LumoChat Premium</div><div class="dv-card"><div class="dv-grid">' +
+      if (has('prem')) h += '<div class="dv-sec">LumoChat Premium</div><div class="dv-card"><div class="dv-grid">' +
         '<button class="dv-btn" type="button" data-dv="prem:1">1 день</button><button class="dv-btn" type="button" data-dv="prem:30">30 дней</button>' +
         '<button class="dv-btn" type="button" data-dv="prem:365">1 год</button><button class="dv-btn" type="button" data-dv="prem:36500">Навсегда</button></div>' +
         '<input class="dv-in" id="dv-pd" type="number" placeholder="свой срок, дней">' +
         '<div class="dv-grid"><button class="dv-btn pri" type="button" data-dv="prem:custom">Выдать на срок</button><button class="dv-btn bad" type="button" data-dv="prem:0">Забрать</button></div></div>';
     }
-    h += '<div class="dv-sec">Галочки: ' + owned.length + ' выдано</div><div class="dv-card">';
-    catalog().forEach(function (b) {
-      var on = owned.indexOf(b.id) >= 0;
-      h += '<div class="dv-bd"><span class="dv-grow">' + esc(b.name) + (on ? ' <span class="dv-ok">✓ выдана</span>' : '') + '</span>' +
-        '<button class="dv-btn ' + (on ? 'bad' : 'pri') + '" type="button" data-dv="bd:' + (on ? '-' : '+') + ':' + esc(b.id) + '">' + (on ? 'Забрать' : 'Выдать') + '</button></div>';
-    });
-    if (!catalog().length) h += '<p class="sub">Галочек пока нет. Создайте во вкладке «Галочки».</p>';
-    h += '</div>';
+    if (T.kind === 'group' && !has('grp')) h += '<p class="sub">Нет права «Группы и каналы».</p>';
+    if (has('bdgive') && (T.kind === 'user' || has('grp'))) {
+      h += '<div class="dv-sec">Галочки: ' + owned.length + ' выдано</div><div class="dv-card">';
+      catalog().forEach(function (b) {
+        var on = owned.indexOf(b.id) >= 0;
+        h += '<div class="dv-bd"><span class="dv-grow">' + esc(b.name) + (on ? ' <span class="dv-ok">✓ выдана</span>' : '') + '</span>' +
+          '<button class="dv-btn ' + (on ? 'bad' : 'pri') + '" type="button" data-dv="bd:' + (on ? '-' : '+') + ':' + esc(b.id) + '">' + (on ? 'Забрать' : 'Выдать') + '</button></div>';
+      });
+      if (!catalog().length) h += '<p class="sub" style="margin:0">Галочек пока нет.</p>';
+      h += '</div>';
+    }
     return h;
   }
   function badgesTabHtml() {
-    var h = '<div class="dv-card"><button class="dv-btn pri" type="button" data-dt="mk">＋ Создать галочку из фото</button>' +
-      '<p class="sub" style="margin:0">Галочка появится у всех, кому её выдадите. Внешне не копируйте официальные значки.</p></div>';
+    var h = '';
+    if (has('grp')) h += '<div class="dv-card"><button class="dv-btn" type="button" data-dt="group">📣 Выдать галочку группе или каналу</button></div>';
+    if (has('bdmake')) h += '<div class="dv-card"><button class="dv-btn pri" type="button" data-dt="mk">＋ Создать галочку из фото</button>' +
+      '<p class="sub" style="margin:0">Галочка появится у всех, кому её выдадите. Не копируйте официальные значки.</p></div>';
     h += '<div class="dv-sec">Все галочки (' + catalog().length + ')</div><div class="dv-card">';
     catalog().forEach(function (b) {
-      h += '<div class="dv-bd"><span class="dv-grow">' + esc(b.name) + ' <small style="opacity:.7">' + (/^cb/.test(b.id) ? 'своя' : 'встроенная') + '</small></span>' +
-        (/^cb/.test(b.id) ? '<button class="dv-btn bad" type="button" data-dt="rmbadge:' + esc(b.id) + '">Удалить</button>' : '') + '</div>';
+      var custom = /^cb/.test(b.id);
+      h += '<div class="dv-bd"><span class="dv-grow">' + esc(b.name) + ' <small>' + (custom ? 'своя' : 'встроенная') + '</small></span>' +
+        (custom && has('bddel') ? '<button class="dv-btn bad" type="button" data-dt="rmbadge:' + esc(b.id) + '">Удалить</button>' : '') + '</div>';
+    });
+    return h + '</div>' + selfBadgesHtml();
+  }
+  function rolesTabHtml() {
+    if (ROLEUSER) return roleCardHtml();
+    var h = '<div class="dv-card"><div class="dv-sec" style="margin:0">Выдать доступ по нику</div>' +
+      '<input class="dv-in" id="dv-rnick" placeholder="ник пользователя"><button class="dv-btn pri" type="button" data-dt="rnickgo">Открыть</button></div>';
+    var have = Object.keys(DEVS);
+    h += '<div class="dv-sec">Уже с доступом (' + have.length + ')</div><div class="dv-card">';
+    if (!have.length) h += '<p class="sub" style="margin:0">Никому доступ пока не выдан.</p>';
+    have.forEach(function (uid) {
+      var p = personOf(uid);
+      h += '<button class="dv-bd dv-pick" type="button" data-dt="ruser:' + esc(uid) + '"><span class="dv-grow">' + esc(p.name) +
+        ' <small>' + (p.nick ? '@' + esc(p.nick) + ' · ' : '') + countOn(DEVS[uid].perms) + ' из ' + PERMS.length + ' прав</small></span><span>›</span></button>';
+    });
+    h += '</div><div class="dv-sec">Ваши контакты</div><div class="dv-card">';
+    var list = contacts();
+    if (!list.length) h += '<p class="sub" style="margin:0">В чатах пока нет контактов. Используйте поиск по нику.</p>';
+    list.forEach(function (c) {
+      h += '<button class="dv-bd dv-pick" type="button" data-dt="ruser:' + esc(c.id) + '"><span class="dv-grow">' + esc(c.name) +
+        (c.nick ? ' <small>@' + esc(c.nick) + '</small>' : '') + '</span><span>›</span></button>';
     });
     return h + '</div>';
   }
-  function rolesTabHtml() {
-    var list = contacts(), h = '';
-    h += '<div class="dv-card"><div class="dv-sec" style="margin:0">Добавить по нику</div><input class="dv-in" id="dv-rnick" placeholder="ник пользователя">' +
-      '<div class="dv-grid"><button class="dv-btn" type="button" data-dt="rnick:full">Полный</button><button class="dv-btn" type="button" data-dt="rnick:limited">Только галочки</button></div></div>';
-    h += '<div class="dv-sec">Ваши контакты</div><div class="dv-card">';
-    if (!list.length) h += '<p class="sub" style="margin:0">В чатах пока нет контактов.</p>';
-    list.forEach(function (c) {
-      var lv = DEVS && DEVS[c.id] ? DEVS[c.id].level : null;
-      var label = lv === 'full' ? 'Полный доступ' : lv === 'limited' ? 'Только галочки' : 'Нет доступа';
-      h += '<div class="dv-row"><div class="dv-ic">' + (lv ? '🛠' : '👤') + '</div><div class="dv-grow"><b>' + esc(c.name) + '</b><small>' + label + '</small></div>' +
-        '<div class="dv-grid" style="grid-template-columns:1fr;width:132px;gap:6px">' +
-        '<button class="dv-btn pri" type="button" data-dt="role:' + esc(c.id) + ':full">Полный</button>' +
-        '<button class="dv-btn" type="button" data-dt="role:' + esc(c.id) + ':limited">Галочки</button>' +
-        (lv ? '<button class="dv-btn bad" type="button" data-dt="role:' + esc(c.id) + ':none">Убрать</button>' : '') + '</div></div>';
+  function roleCardHtml() {
+    var p = ROLEUSER, pm = DEVS[p.id] ? DEVS[p.id].perms : copyPerms(null), n = countOn(pm);
+    var h = '<div class="dv-card"><div class="dv-row"><div class="dv-ic">🛠</div><div class="dv-grow"><b>' + esc(p.name) + '</b>' +
+      '<small>' + (p.nick ? '@' + esc(p.nick) + ' · ' : '') + (n ? n + ' из ' + PERMS.length + ' прав' : 'доступа нет') + '</small></div>' +
+      '<button class="dv-btn" type="button" data-dt="rback">Назад</button></div></div>';
+    h += '<div class="dv-sec">Быстрый выбор</div><div class="dv-grid3">' +
+      '<button class="dv-btn pri" type="button" data-dt="preset:' + esc(p.id) + ':full">Полный</button>' +
+      '<button class="dv-btn" type="button" data-dt="preset:' + esc(p.id) + ':limited">Галочки</button>' +
+      '<button class="dv-btn bad" type="button" data-dt="preset:' + esc(p.id) + ':none">Убрать всё</button></div>';
+    h += '<div class="dv-sec">Права по одной · нажмите, чтобы переключить</div><div class="dv-card">';
+    PERMS.forEach(function (x) {
+      var on = !!pm[x[0]];
+      h += '<div class="dv-row"><div class="dv-ic">' + x[2] + '</div><div class="dv-grow"><b>' + esc(x[1]) + '</b><small>' + esc(x[3]) + '</small></div>' +
+        '<button class="dv-sw' + (on ? ' on' : '') + '" type="button" data-dt="perm:' + esc(p.id) + ':' + x[0] + '" aria-label="' + esc(x[1]) + '"><i></i></button></div>';
     });
     return h + '</div>';
   }
   function mainSheet() {
     css();
-    var lv = level(), role = lv === 'owner' ? 'Создатель' : lv === 'full' ? 'Полный доступ' : 'Только галочки';
+    var owner = isOwner();
+    var role = owner ? 'Создатель' : (countOn(myPerms()) === PERMS.length ? 'Полный доступ' : 'Свои права');
+    if (TAB === 'roles' && !owner) TAB = 'target';
     var stats = T && T.kind === 'user' && T.data ? '<div class="dv-stats"><div class="dv-st"><small>Lumies</small><b>' + (T.data.lumies || 0) + '</b></div>' +
       '<div class="dv-st"><small>Звёзды</small><b>' + (T.data.stars || 0) + '</b></div><div class="dv-st"><small>Галочки</small><b>' + ((T.data.badges || []).length) + '</b></div></div>' : '';
     var h = '<div class="grab"></div><div class="dv-hero"><span class="dv-chip">' + esc(role) + '</span><h2 style="margin-top:8px">Панель разработчика</h2>' +
-      '<p class="sub">Видно только вам и тем, кому вы выдали доступ.</p>' + stats + '</div>';
+      '<p class="sub">Видно только вам и тем, кому выдан доступ.</p>' + stats + '</div>';
     h += tabsHtml();
-    if (TAB === 'roles' && lv === 'owner') h += rolesTabHtml();
+    if (TAB === 'roles' && owner) h += rolesTabHtml();
     else if (TAB === 'badges') h += badgesTabHtml();
     else {
       h += '<div class="dv-card"><div class="dv-sec" style="margin:0">Кому выдать</div><div class="dv-grid">' +
         '<button class="dv-btn" type="button" data-dt="nick">🔎 По нику</button><button class="dv-btn" type="button" data-dt="contact">👥 Контакты</button>' +
-        '<button class="dv-btn" style="grid-column:1/-1" type="button" data-dt="group">📣 Группа или канал</button></div></div>';
+        (has('grp') ? '<button class="dv-btn" style="grid-column:1/-1" type="button" data-dt="group">📣 Группа или канал</button>' : '') + '</div></div>';
       h += T ? targetHtml() : '<p class="sub">Выберите пользователя, группу или канал.</p>';
     }
     L.openSheet(h);
@@ -9691,100 +9959,678 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
       '<button class="dv-btn pri" style="width:100%" type="button" data-dt="grpgo">Найти</button><div style="height:8px"></div><button class="dv-btn" style="width:100%" type="button" data-dt="main">Назад</button>');
   }
   function contactSheet() {
-    var list = contacts();
-    var rows = list.length ? list.map(function (c) { return '<button class="dv-btn" style="width:100%;margin-bottom:6px" type="button" data-pc="' + esc(c.id) + '">' + esc(c.name) + '</button>'; }).join('') : '<p class="sub">В чатах пока нет контактов.</p>';
-    L.openSheet('<div class="grab"></div><h2>Контакты</h2><div class="gi-list">' + rows + '</div><button class="dv-btn" style="width:100%" type="button" data-dt="main">Назад</button>');
+    loadContacts().then(function (list) {
+      var rows = list.length ? list.map(function (c) {
+        return '<button class="dv-btn" style="width:100%;margin-bottom:6px" type="button" data-dt="pick:' + esc(c.id) + '">' + esc(c.name) + '</button>';
+      }).join('') : '<p class="sub">В чатах пока нет контактов.</p>';
+      L.openSheet('<div class="grab"></div><h2>Контакты</h2><div class="gi-list">' + rows + '</div><button class="dv-btn" style="width:100%" type="button" data-dt="main">Назад</button>');
+    }).catch(fail);
   }
 
-  /* ---------- нажатия ---------- */
-  function setRole(uid, name, lv) {
-    var ref = L.db.collection('devs').doc(uid);
-    var doIt = function () {
-      var p = lv ? ref.set({ level: lv, name: name || '', by: L.cur, ts: Date.now() }) : ref.delete();
-      p.then(function () { L.toast(lv ? 'Доступ выдан' : 'Доступ убран'); return loadDevs(); }).then(function () { TAB = 'roles'; mainSheet(); }).catch(fail);
-    };
-    var txt = lv === 'full' ? 'Полный доступ: Lumies, звёзды, Premium и галочки.' : lv === 'limited' ? 'Только галочки.' : 'Доступ к панели будет убран.';
-    confirmBox(lv ? '🛠' : '🚫', lv ? 'Выдать доступ?' : 'Убрать доступ?', (name || 'Пользователь') + '. ' + txt, doIt);
+  /* ---------- права (только владелец) ---------- */
+  function openRoles() {
+    if (!isOwner()) return;
+    Promise.all([loadDevs(), loadContacts()]).then(function () { mainSheet(); }).catch(fail);
   }
-  document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('[data-dt],[data-dv],[data-pc]');
-    if (!t) return;
-    e.stopPropagation(); e.preventDefault();
-    if (!level()) { L.toast('Панель доступна только тем, кому выдан доступ'); return; }
-    if (t.hasAttribute('data-pc')) {
-      var pid = t.getAttribute('data-pc');
-      L.db.collection('users').doc(pid).get().then(function (u) { var x = u.data() || {}; T = { kind: 'user', id: pid, name: x.name || 'Пользователь', nick: x.nick || '', data: x }; TAB = 'target'; mainSheet(); }).catch(fail);
-      return;
+  function saveDev(uid, pm, person) {
+    var any = anyOn(pm);
+    var op = any
+      ? devRef(uid).set({ perms: copyPerms(pm), name: person.name || '', nick: person.nick || '', by: L.cur, ts: Date.now() })
+      : devRef(uid).delete();
+    return op.then(function () {
+      L.toast(any ? 'Сохранено' : 'Доступ убран');
+      return loadDevs();
+    }).then(function () { openRoles(); }).catch(fail);
+  }
+  function togglePerm(uid, key) {
+    var pm = copyPerms(DEVS[uid] ? DEVS[uid].perms : null);
+    pm[key] = !pm[key];
+    var info = PERMS.filter(function (p) { return p[0] === key; })[0], person = personOf(uid);
+    confirmBox(pm[key] ? info[2] : '🚫', pm[key] ? 'Выдать право?' : 'Забрать право?',
+      (pm[key] ? 'Выдать' : 'Забрать') + ' право «' + info[1] + '» у ' + (person.nick ? '@' + person.nick : person.name) + '?',
+      function () { saveDev(uid, pm, person); }, openRoles);
+  }
+  function setPreset(uid, preset) {
+    var pm = preset === 'full' ? allOn() : preset === 'limited' ? copyPerms({ bdgive: true }) : copyPerms(null);
+    var person = personOf(uid);
+    var txt = preset === 'full' ? 'Все права сразу. Потом можно убрать любое.' : preset === 'limited' ? 'Только выдача галочек.' : 'Доступ к панели будет убран полностью.';
+    confirmBox(preset === 'none' ? '🚫' : '🛠', preset === 'none' ? 'Убрать доступ?' : 'Выдать доступ?',
+      (person.nick ? '@' + person.nick : person.name) + '. ' + txt,
+      function () { saveDev(uid, pm, person); }, openRoles);
+  }
+
+  /* ---------- действия ---------- */
+  function refreshT(r) { T = r; TAB = 'target'; mainSheet(); }
+  function pickUser(uid) {
+    loadContacts();
+    L.db.collection('users').doc(uid).get().then(function (u) {
+      var x = u.data() || {};
+      refreshT({ kind: 'user', id: uid, name: x.name || x.nick || 'Пользователь', nick: x.nick || '', data: x });
+    }).catch(fail);
+  }
+  function action(a) {
+    var p = a.split(':'), k = p[0];
+    if (k === 'main') { TAB = 'target'; return mainSheet(); }
+    if (k === 'tab') {
+      TAB = p[1];
+      if (TAB === 'roles') { ROLEUSER = null; return openRoles(); }
+      if (TAB === 'badges') return loadSelf().then(function () { mainSheet(); });
+      return mainSheet();
     }
-    if (t.hasAttribute('data-dt')) {
-      var a = t.getAttribute('data-dt'), p = a.split(':');
-      if (p[0] === 'main') { TAB = 'target'; return mainSheet(); }
-      if (p[0] === 'tab') { TAB = p[1]; if (TAB === 'roles' && level() === 'owner') return loadDevs().then(mainSheet); return mainSheet(); }
-      if (p[0] === 'nick') return nickSheet();
-      if (p[0] === 'contact') return contactSheet();
-      if (p[0] === 'group') return groupSheet();
-      if (p[0] === 'mk') return pickBadgeImage();
-      if (p[0] === 'clear') { T = null; return mainSheet(); }
-      if (p[0] === 'nickgo') { findByNick(($('#dv-nick') || {}).value).then(function (r) { T = r; TAB = 'target'; mainSheet(); }).catch(fail); return; }
-      if (p[0] === 'grpgo') { findGroup(($('#dv-grp') || {}).value).then(function (r) { T = r; TAB = 'target'; mainSheet(); }).catch(fail); return; }
-      if (p[0] === 'rnick') {
-        if (!owner()) return;
-        findByNick(($('#dv-rnick') || {}).value).then(function (r) { setRole(r.id, r.name, p[1]); }).catch(fail); return;
-      }
-      if (p[0] === 'role') { if (!owner()) return; setRole(p[1], (contacts().filter(function (c) { return c.id === p[1]; })[0] || {}).name, p[2] === 'none' ? null : p[2]); return; }
-      if (p[0] === 'rmbadge') {
-        var rid = p[1], rb = L.badges().filter(function (b) { return b.id === rid; })[0];
-        return confirmBox('🗑', 'Удалить галочку?', (rb ? rb.name : rid) + '. У всех, у кого она есть, пропадёт.', function () {
-          L.db.collection('badges').doc(rid).delete().then(function () {
-            var all = L.badges(); for (var i = all.length - 1; i >= 0; i--) if (all[i].id === rid) all.splice(i, 1);
-            L.toast('Галочка удалена'); mainSheet();
-          }).catch(fail);
-        });
-      }
-      return;
+    if (k === 'nick') return nickSheet();
+    if (k === 'contact') return contactSheet();
+    if (k === 'pick') return pickUser(p[1]);
+    if (k === 'group') { if (!has('grp')) return L.toast('Нет права «Группы и каналы»'); return groupSheet(); }
+    if (k === 'mk') { if (!has('bdmake')) return L.toast('Нет права «Создание галочек»'); return pickBadgeImage(); }
+    if (k === 'clear') { T = null; return mainSheet(); }
+    if (k === 'nickgo') {
+      return findByNick(($('#dv-nick') || {}).value).then(function (r) { refreshT(r); }).catch(fail);
     }
-    if (!T) return;
-    var parts = t.getAttribute('data-dv').split(':'), k = parts[0];
+    if (k === 'grpgo') {
+      if (!has('grp')) return L.toast('Нет права «Группы и каналы»');
+      return findGroup(($('#dv-grp') || {}).value).then(function (r) { refreshT(r); }).catch(fail);
+    }
+    if (k === 'rnickgo') {
+      if (!isOwner()) return;
+      return findByNick(($('#dv-rnick') || {}).value).then(function (r) {
+        ROLEUSER = { id: r.id, name: r.name, nick: r.nick }; return openRoles();
+      }).catch(fail);
+    }
+    if (k === 'ruser') { if (!isOwner()) return; ROLEUSER = personOf(p[1]); return openRoles(); }
+    if (k === 'rback') { ROLEUSER = null; return openRoles(); }
+    if (k === 'perm') { if (!isOwner()) return; return togglePerm(p[1], p[2]); }
+    if (k === 'preset') { if (!isOwner()) return; return setPreset(p[1], p[2]); }
+    if (k === 'self') {
+      var sg = p[1], sid = p[2], sb = L.badges().filter(function (b) { return b.id === sid; })[0], snm = sb ? sb.name : sid;
+      return confirmBox(sg === '+' ? '🏅' : '🚫', sg === '+' ? 'Вернуть галочку?' : 'Убрать галочку?', '«' + snm + '» у вас.', function () {
+        var op = sg === '+' ? FV.arrayUnion(sid) : FV.arrayRemove(sid);
+        L.db.collection('users').doc(L.uid).update({ badges: op }).then(function () { L.toast('Готово'); return loadSelf(); })
+          .then(function () { TAB = 'badges'; mainSheet(); }).catch(fail);
+      }, function () { TAB = 'badges'; mainSheet(); });
+    }
+    if (k === 'rmbadge') {
+      if (!has('bddel')) return L.toast('Нет права «Удаление галочек»');
+      var rid = p[1], rb = L.badges().filter(function (b) { return b.id === rid; })[0];
+      return confirmBox('🗑', 'Удалить галочку?', (rb ? rb.name : rid) + '. У всех, у кого она есть, пропадёт.', function () {
+        L.db.collection('badges').doc(rid).delete().then(function () {
+          var all = L.badges(); for (var i = all.length - 1; i >= 0; i--) if (all[i].id === rid) all.splice(i, 1);
+          L.toast('Галочка удалена'); TAB = 'badges'; mainSheet();
+        }).catch(fail);
+      }, function () { TAB = 'badges'; mainSheet(); });
+    }
+  }
+  function dvAction(v) {
+    if (!T) return L.toast('Сначала выберите получателя');
+    var parts = v.split(':'), k = parts[0];
     if (k === 'lum' || k === 'star') {
-      if (!can('lum')) { L.toast('Нет доступа к Lumies и звёздам'); return; }
+      var perm = k === 'lum' ? 'lum' : 'star';
+      if (!has(perm)) return L.toast('Нет права «' + (k === 'lum' ? 'Lumies' : 'Звёзды') + '»');
       var sign = parts[1] === '-' ? -1 : 1, n = num(k === 'lum' ? '#dv-lum' : '#dv-star');
-      if (!(n > 0)) { L.toast('Введите число'); return; }
-      var field = k === 'lum' ? 'lumies' : 'stars', name = k === 'lum' ? 'Lumies' : 'звёзд';
+      if (!(n > 0)) return L.toast('Введите число');
+      var field = k === 'lum' ? 'lumies' : 'stars', name = k === 'lum' ? 'Lumies' : 'звёзд', icon = k === 'lum' ? '🪙' : '⭐';
       confirmBox(sign > 0 ? '＋' : '−', (sign > 0 ? 'Выдать ' : 'Забрать ') + n + ' ' + name + '?', 'Кому: ' + whoTxt() + '.', function () {
-        var f = {}; f[field] = FV.increment(sign * n); write(f, 'Готово');
+        var f = {}; f[field] = FV.increment(sign * n);
+        write(f, 'Готово', sign > 0 ? { kind: k, icon: icon, title: 'Вам выдали ' + n + ' ' + name, text: 'Баланс уже обновился.' } : null);
       });
     } else if (k === 'prem') {
-      if (!can('lum')) { L.toast('Нет доступа к Premium'); return; }
-      var v = parts[1];
-      if (v === '0') { confirmBox('🚫', 'Забрать Premium?', 'У: ' + whoTxt() + '.', function () { write({ prem: null }, 'Premium убран'); }); return; }
-      var days = v === 'custom' ? num('#dv-pd') : +v;
-      if (!(days > 0)) { L.toast('Введите срок в днях'); return; }
+      if (!has('prem')) return L.toast('Нет права «Premium»');
+      var v2 = parts[1];
+      if (v2 === '0') {
+        return confirmBox('🚫', 'Забрать Premium?', 'У: ' + whoTxt() + '.', function () { write({ prem: null }, 'Premium убран'); });
+      }
+      var days = v2 === 'custom' ? num('#dv-pd') : +v2;
+      if (!(days > 0)) return L.toast('Введите срок в днях');
       confirmBox('⭐', 'Выдать Premium?', 'Кому: ' + whoTxt() + ', на ' + days + ' дн.', function () {
-        write({ prem: { until: Date.now() + days * 86400000, plan: 'dev' } }, 'Premium выдан');
+        write({ prem: { until: Date.now() + days * 86400000, plan: 'dev' } }, 'Premium выдан', {
+          kind: 'prem', icon: '💎', title: 'Вам выдали LumoChat Premium',
+          text: days >= 36500 ? 'Навсегда' : 'На ' + days + ' дн.'
+        });
       });
     } else if (k === 'bd') {
+      if (!has('bdgive')) return L.toast('Нет права «Галочки»');
       var sg = parts[1], id = parts[2], bd = L.badges().filter(function (b) { return b.id === id; })[0], nm = bd ? bd.name : id;
-      confirmBox(sg === '+' ? '🏅' : '🚫', (sg === '+' ? 'Выдать галочку?' : 'Забрать галочку?'), '«' + nm + '» — ' + whoTxt() + '.', function () {
-        var f = {}; f.badges = sg === '+' ? FV.arrayUnion(id) : FV.arrayRemove(id); write(f, 'Готово');
+      confirmBox(sg === '+' ? '🏅' : '🚫', sg === '+' ? 'Выдать галочку?' : 'Забрать галочку?', '«' + nm + '» — ' + whoTxt() + '.', function () {
+        var f = {}; f.badges = sg === '+' ? FV.arrayUnion(id) : FV.arrayRemove(id);
+        write(f, 'Готово', sg === '+' ? { kind: 'bd', icon: '🏅', title: 'Вам выдали галочку', text: '«' + nm + '»' } : null);
       });
     }
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-dt],[data-dv]');
+    if (!t) return;
+    if (!inPanel()) { e.stopPropagation(); e.preventDefault(); L.toast('Панель доступна только тем, кому выдан доступ'); return; }
+    e.stopPropagation(); e.preventDefault();
+    try {
+      if (t.hasAttribute('data-dt')) action(t.getAttribute('data-dt'));
+      else dvAction(t.getAttribute('data-dv'));
+    } catch (err) { fail(err); }
+  }, true);
+
+  /* ---------- нажатие на галочку: название и описание ---------- */
+  document.addEventListener('click', function (e) {
+    var s = e.target.closest && e.target.closest('svg.vb[data-bd]');
+    if (!s) return;
+    e.stopPropagation(); e.preventDefault();
+    var id = s.getAttribute('data-bd'), b = L.badges().filter(function (x) { return x.id === id; })[0];
+    var icon = s.cloneNode(true); icon.setAttribute('width', '96'); icon.setAttribute('height', '96'); icon.classList.add('vb-lg');
+    var name = (b && b.name) || s.getAttribute('aria-label') || 'Галочка';
+    var desc = (b && b.desc) || 'Галочка LumoChat';
+    L.openSheet('<div class="grab"></div><div style="text-align:center;padding:14px 8px 22px"><div style="display:inline-block">' + icon.outerHTML + '</div>' +
+      '<h2 style="margin:12px 0 6px">' + esc(name) + '</h2><p class="sub" style="margin:0">' + esc(desc) + '</p></div>');
   }, true);
 
   /* ---------- вход ---------- */
   var prevOpen = L.open;
   L.open = function (a) {
-    if (a === 'dev') { if (!level()) { L.toast('Панель доступна только тем, кому выдан доступ'); return; } TAB = 'target'; mainSheet(); return; }
+    if (a === 'dev') {
+      if (!inPanel()) { L.toast('Панель доступна только тем, кому выдан доступ'); return; }
+      TAB = 'target'; mainSheet(); return;
+    }
     return prevOpen ? prevOpen(a) : undefined;
   };
   var tm = setInterval(function () {
     if (!L.uid) return;
     clearInterval(tm);
     loadBadges();
-    L.db.collection('devs').doc(L.uid).get().then(function (d) {
-      ROLE = d.exists && (d.data().level === 'full' || d.data().level === 'limited') ? d.data().level : null;
-      window.LXP_DEV = isOwner() ? 'owner' : ROLE;
-    }).catch(function () {});
+    listenGifts();
+    loadMe();
   }, 500);
 })();
 </script>
+<script id="push-js">
+(function () {
+  // Публичный ключ Web Push: Firebase → Project settings → Cloud Messaging → Web Push certificates
+  var VAPID_KEY = 'BIhSN-pI9G6muFa2GwZ8q4H-knJiXlBwM2cFlATVWodmdJFUEglJJSaHx2NSsF7F8yuyqWSOv6bnz_0hKIQevig';
+  var timer = null;
+
+  function appOf() {
+    if (window.LX_FB && LX_FB.app) return LX_FB.app;
+    if (window.firebase && firebase.apps && firebase.apps.length) return firebase.app();
+    return null;
+  }
+  function saveToken(uid, token) {
+    var app = appOf(); if (!token || !app) return;
+    app.firestore().collection('users').doc(uid)
+      .set({ fcmTokens: firebase.firestore.FieldValue.arrayUnion(token) }, { merge: true })
+      .catch(function () {});
+  }
+  // Android APK (Capacitor) с плагином @capacitor/push-notifications
+  function nativePush(uid) {
+    var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
+    if (!P) return false;
+    P.addListener('registration', function (t) { saveToken(uid, t.value); });
+    P.addListener('registrationError', function () {});
+    P.requestPermissions().then(function (r) { if (r.receive === 'granted') P.register(); }).catch(function () {});
+    return true;
+  }
+  // Браузер / установленное на экран «Домой» приложение (iPhone Safari 16.4+ нужно «На экран Домой»)
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+    });
+  }
+  function webPush(uid) {
+    if (!VAPID_KEY || !('serviceWorker' in navigator) || !('Notification' in window)) return;
+    var app = appOf(); if (!app) return;
+    loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js').then(function () {
+      if (!firebase.messaging.isSupported()) return;
+      return Notification.requestPermission().then(function (p) {
+        if (p !== 'granted') return;
+        return navigator.serviceWorker.ready.then(function (reg) {
+          return firebase.messaging(app).getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+        }).then(function (tok) { saveToken(uid, tok); });
+      });
+    }).catch(function () {});
+  }
+
+  timer = setInterval(function () {
+    var app = appOf(); if (!app || !app.auth) return;
+    var u = app.auth().currentUser; if (!u) return;
+    clearInterval(timer);
+    if (!nativePush(u.uid)) webPush(u.uid);
+  }, 1500);
+})();
+</script>
+
+<script id="lab-js">
+(function () {
+  var L = window.LXP; if (!L) return;
+  var FV = firebase.firestore.FieldValue;
+  var DAY = 86400000, SKEY = 'lumo_lab_sched', CSSID = 'lab-css', UNSUB = null;
+  var LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fail(e) { L.toast('Не получилось: ' + ((e && e.message) || 'нет прав. Проверьте правила Firestore')); }
+  function css() {
+    if (document.getElementById(CSSID)) return;
+    var s = document.createElement('style'); s.id = CSSID;
+    s.textContent =
+      '.lb-hero{border-radius:24px;padding:18px;background:linear-gradient(120deg,rgba(143,110,232,.6),rgba(59,156,255,.42));margin:6px 0 12px}' +
+      '.lb-hero h2{margin:0 0 4px}.lb-hero p{margin:0;opacity:.85}' +
+      '.lb-card{border-radius:20px;background:var(--surface-2);padding:14px;margin:8px 0;display:flex;flex-direction:column;gap:10px}' +
+      '.lb-row{border-radius:16px;background:var(--surface);padding:10px 12px;display:flex;align-items:center;gap:10px;border:0;color:var(--fg);font:inherit;text-align:left;width:100%;cursor:pointer}' +
+      '.lb-row small{opacity:.7}' +
+      '.lb-btn{border:0;border-radius:16px;padding:12px;font:700 14px var(--font-body);background:linear-gradient(135deg,var(--accent),rgb(var(--acc2)));color:var(--on-accent);cursor:pointer;width:100%}' +
+      '.lb-btn.ghost{background:var(--surface);color:var(--fg)}' +
+      '.lb-in{width:100%;box-sizing:border-box;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;padding:11px 12px}' +
+      '.lb-sec{font-size:12px;color:var(--muted);font-weight:800;margin:12px 2px 4px;text-transform:uppercase;letter-spacing:.5px}' +
+      '.lb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}' +
+      '.lb-cell{aspect-ratio:1;border:0;border-radius:16px;background:var(--surface);color:var(--fg);font:800 30px var(--font-body);cursor:pointer}' +
+      '.lb-cell:disabled{cursor:default}' +
+      '.st-bar{display:flex;gap:12px;overflow-x:auto;padding:10px 14px 6px;scrollbar-width:none}' +
+      '.st-bar::-webkit-scrollbar{display:none}' +
+      '.st-it{flex:0 0 auto;width:70px;border:0;background:none;color:var(--fg);font:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;padding:0}' +
+      '.st-ring{width:62px;height:62px;border-radius:50%;padding:3px;display:flex;background:linear-gradient(135deg,#8f6ee8,#3b9cff,#ff3d8b)}' +
+      '.st-ring.seen{background:#9a9aa6}' +
+      '.st-ring.add{background:var(--surface-2)}' +
+      '.st-ring.add .st-av{background:var(--surface);color:var(--accent);font-size:30px;font-weight:400}' +
+      '.st-av{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:800 22px var(--font-body);box-sizing:border-box}' +
+      '.st-nm{font-size:12px;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}' +
+      '.lb-vw{position:fixed;inset:0;z-index:9000;background:#000;display:none;color:#fff;overflow:hidden}' +
+      '.lb-vw.on{display:block}' +
+      '.lb-vw .lb-vtxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:28px;font:700 26px/1.35 var(--font-body);text-align:center;word-break:break-word}' +
+      '.lb-vimg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}' +
+      '.lb-vcap{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 28px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:16px}' +
+      '.lb-vtop{position:absolute;top:0;left:0;right:0;padding:14px 12px 26px;background:linear-gradient(rgba(0,0,0,.55),transparent);z-index:3}' +
+      '.lb-bars{display:flex;gap:4px;margin-bottom:10px}' +
+      '.lb-pg{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.35);overflow:hidden;display:block}' +
+      '.lb-pg b{display:block;height:100%;background:#fff}' +
+      '.lb-vhead{display:flex;align-items:center;gap:10px}' +
+      '.lb-vhead .st-av{width:36px;height:36px;font-size:15px;flex:0 0 36px}' +
+      '.lb-vhead .who{flex:1;min-width:0}' +
+      '.lb-vx{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:50%;width:36px;height:36px;font-size:15px;cursor:pointer}' +
+      '.lb-tl,.lb-tr{position:absolute;top:0;bottom:0;border:0;background:transparent;z-index:2;cursor:pointer}' +
+      '.lb-tl{left:0;width:35%}.lb-tr{right:0;width:65%}' +
+      '.lb-sws{display:flex;gap:8px;justify-content:center}' +
+      '.lb-sw{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer}' +
+      '.lb-sw.on{border-color:var(--fg)}' +
+      '.lb-tprev{border-radius:20px;min-height:140px;display:flex;align-items:center;justify-content:center;padding:18px;text-align:center;font:700 20px/1.3 var(--font-body);color:#fff;overflow:hidden;word-break:break-word}' +
+      '.lb-tprev img{width:100%;max-height:260px;object-fit:contain;border-radius:14px}';
+    document.head.appendChild(s);
+  }
+
+  /* ---------- контакты: из чатов ---------- */
+  function loadContacts() {
+    return L.db.collection('chats').where('members', 'array-contains', L.uid).get().then(function (s) {
+      var out = [];
+      s.forEach(function (d) {
+        var x = d.data() || {};
+        (x.members || []).forEach(function (m) {
+          if (m !== L.uid && !out.some(function (o) { return o.id === m; })) out.push({ id: m, name: (x.names || {})[m] || 'Пользователь' });
+        });
+      });
+      return out;
+    });
+  }
+  function sendText(pid, text) {
+    var uid = L.uid, ref = L.db.collection('chats').doc([uid, pid].sort().join('_')), ts = Date.now();
+    return ref.set({ members: [uid, pid] }, { merge: true })
+      .then(function () { return ref.collection('messages').add({ from: uid, ts: ts, text: text }); })
+      .then(function () {
+        var up = { last: text.slice(0, 80), lastTs: ts, lastFrom: uid };
+        up['unread.' + pid] = FV.increment(1);
+        return ref.update(up);
+      });
+  }
+
+  /* ---------- истории (как в MAX / Telegram) ---------- */
+  var SEEN = 'lumo_lab_seen', SHOW_MS = 6000;
+  var GRADS = ['linear-gradient(135deg,#8f6ee8,#3b9cff)', 'linear-gradient(135deg,#ff7a59,#ff3d8b)', 'linear-gradient(135deg,#21c28a,#1b7fd1)', 'linear-gradient(135deg,#f6c343,#ff7a59)', 'linear-gradient(135deg,#3a3a3a,#7a7a7a)'];
+  var STORIES = [], CONTACTS = {}, VIEW = null, COMP = { img: null, bg: 0 }, STARTED = false, WARNED = false;
+
+  function grad(uid) { var s = 0; String(uid).split('').forEach(function (c) { s += c.charCodeAt(0); }); return GRADS[s % GRADS.length]; }
+  function getSeen() { try { return JSON.parse(localStorage.getItem(SEEN) || '{}'); } catch (e) { return {}; } }
+  function markSeen(uid, ts) { try { var s = getSeen(); if ((s[uid] || 0) < ts) { s[uid] = ts; localStorage.setItem(SEEN, JSON.stringify(s)); } } catch (e) {} }
+  function avatar(uid, nick) { return '<span class="st-av" style="background:' + grad(uid) + '">' + esc(((nick || '?')[0]) || '?') + '</span>'; }
+
+  function groups() {
+    var g = {}, order = [];
+    STORIES.forEach(function (s) {
+      if (s.uid !== L.uid && !CONTACTS[s.uid]) return;
+      if (!g[s.uid]) { g[s.uid] = { uid: s.uid, nick: s.nick || 'Пользователь', items: [] }; order.push(s.uid); }
+      g[s.uid].items.push(s);
+    });
+    order.sort(function (a, b) { return (b === L.uid) - (a === L.uid); });
+    return order.map(function (u) { g[u].items.sort(function (a, b) { return a.ts - b.ts; }); return g[u]; });
+  }
+
+  function renderStrip() {
+    var bar = $('#st-bar'); if (!bar) return;
+    var seen = getSeen();
+    var h = '<button class="st-it" type="button" data-lab="compose"><span class="st-ring add"><span class="st-av">+</span></span><span class="st-nm">Моя история</span></button>';
+    groups().forEach(function (g) {
+      var last = g.items[g.items.length - 1].ts, unseen = (seen[g.uid] || 0) < last;
+      h += '<button class="st-it" type="button" data-lab="sv" data-uid="' + esc(g.uid) + '"><span class="st-ring' + (unseen ? '' : ' seen') + '">' + avatar(g.uid, g.nick) + '</span><span class="st-nm">' + (g.uid === L.uid ? 'Вы' : esc(g.nick)) + '</span></button>';
+    });
+    bar.innerHTML = h;
+  }
+  function ensureStrip() {
+    if ($('#st-bar')) return;
+    var cl = $('#chat-list'); if (!cl || !cl.parentNode) return;
+    var b = document.createElement('div'); b.id = 'st-bar'; b.className = 'st-bar';
+    cl.parentNode.insertBefore(b, cl); renderStrip();
+  }
+  function refreshContacts() {
+    return loadContacts().then(function (list) { CONTACTS = {}; list.forEach(function (c) { CONTACTS[c.id] = true; }); renderStrip(); }).catch(function () {});
+  }
+  function startStories() {
+    STARTED = true;
+    refreshContacts();
+    L.db.collection('stories').where('uid', '==', L.uid).where('ts', '<', Date.now() - DAY).limit(20).get()
+      .then(function (s) { s.forEach(function (d) { d.ref.delete(); }); }).catch(function () {});
+    L.db.collection('stories').where('ts', '>', Date.now() - DAY).orderBy('ts', 'desc').limit(150).onSnapshot(function (s) {
+      STORIES = []; s.forEach(function (d) { var x = d.data() || {}; x.id = d.id; STORIES.push(x); });
+      renderStrip();
+    }, function () {
+      if (!WARNED) { WARNED = true; L.toast('Истории: нет доступа. Опубликуйте правила Firestore'); }
+    });
+  }
+
+  /* просмотр */
+  function closeViewer() {
+    if (VIEW) clearTimeout(VIEW.timer);
+    VIEW = null;
+    var v = document.getElementById('lb-viewer'); if (v) { v.classList.remove('on'); v.innerHTML = ''; }
+  }
+  function openViewer(uid) {
+    if (!groups().some(function (g) { return g.uid === uid; })) return;
+    VIEW = { uid: uid, si: 0, timer: null };
+    var v = document.getElementById('lb-viewer');
+    if (!v) { v = document.createElement('div'); v.id = 'lb-viewer'; v.className = 'lb-vw'; document.body.appendChild(v); }
+    v.classList.add('on'); showItem();
+  }
+  function showItem() {
+    if (!VIEW) return;
+    clearTimeout(VIEW.timer);
+    var gs = groups(), gi = -1;
+    gs.forEach(function (g, i) { if (g.uid === VIEW.uid) gi = i; });
+    if (gi < 0) return closeViewer();
+    var g = gs[gi];
+    if (VIEW.si >= g.items.length) {
+      if (gi + 1 < gs.length) { VIEW.uid = gs[gi + 1].uid; VIEW.si = 0; return showItem(); }
+      return closeViewer();
+    }
+    if (VIEW.si < 0) VIEW.si = 0;
+    var s = g.items[VIEW.si], v = document.getElementById('lb-viewer'), own = g.uid === L.uid;
+    markSeen(g.uid, g.items[g.items.length - 1].ts);
+    var bars = '';
+    g.items.forEach(function (it, i) {
+      bars += '<i class="lb-pg"><b' + (i < VIEW.si ? ' style="width:100%"' : i === VIEW.si ? ' id="lb-cur" style="width:0;transition:width ' + SHOW_MS + 'ms linear"' : ' style="width:0"') + '></b></i>';
+    });
+    var media = (s.img && /^data:image\/jpeg;base64,/.test(s.img))
+      ? '<img class="lb-vimg" alt="" src="' + s.img + '">' + (s.text ? '<div class="lb-vcap">' + esc(s.text) + '</div>' : '')
+      : '<div class="lb-vtxt" style="background:' + GRADS[(s.bg || 0) % GRADS.length] + '">' + esc(s.text || '') + '</div>';
+    var time = new Date(s.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    v.innerHTML = media +
+      '<div class="lb-tl" data-lab="vprev"></div><div class="lb-tr" data-lab="vnext"></div>' +
+      '<div class="lb-vtop"><div class="lb-bars">' + bars + '</div><div class="lb-vhead">' + avatar(g.uid, g.nick) +
+      '<div class="who"><b>' + (own ? 'Вы' : esc(g.nick)) + '</b><div style="font-size:12px;opacity:.75">' + time + '</div></div>' +
+      (own ? '<button class="lb-vx" type="button" data-lab="vdel" data-id="' + esc(s.id) + '" aria-label="Удалить">🗑</button>' : '') +
+      '<button class="lb-vx" type="button" data-lab="vclose" aria-label="Закрыть">✕</button></div></div>';
+    requestAnimationFrame(function () { requestAnimationFrame(function () { var b = document.getElementById('lb-cur'); if (b) b.style.width = '100%'; }); });
+    VIEW.timer = setTimeout(function () { if (VIEW) { VIEW.si++; showItem(); } }, SHOW_MS);
+  }
+  function prevItem() {
+    if (!VIEW) return;
+    if (VIEW.si > 0) { VIEW.si--; return showItem(); }
+    var gs = groups(), gi = -1;
+    gs.forEach(function (g, i) { if (g.uid === VIEW.uid) gi = i; });
+    if (gi > 0) { VIEW.uid = gs[gi - 1].uid; VIEW.si = gs[gi - 1].items.length - 1; }
+    showItem();
+  }
+  function delStory(id) {
+    L.db.collection('stories').doc(id).delete().then(function () {
+      STORIES = STORIES.filter(function (s) { return s.id !== id; });
+      L.toast('История удалена'); renderStrip(); showItem();
+    }).catch(fail);
+  }
+
+  /* создание */
+  function openComposer() {
+    css(); COMP = { img: null, bg: 0 };
+    var sw = GRADS.map(function (g, i) { return '<button class="lb-sw' + (i === 0 ? ' on' : '') + '" type="button" data-lab="bg" data-i="' + i + '" style="background:' + g + '"></button>'; }).join('');
+    L.openSheet('<div class="grab"></div><div class="lb-hero"><h2>Новая история</h2><p>Видна контактам 24 часа</p></div>' +
+      '<div class="lb-card"><div class="lb-tprev" id="lb-prev" style="background:' + GRADS[0] + '">Ваш текст появится здесь</div>' +
+      '<textarea class="lb-in" id="lb-st" rows="3" maxlength="200" placeholder="Что у вас нового?"></textarea>' +
+      '<div class="lb-sws">' + sw + '</div>' +
+      '<div style="display:flex;gap:8px"><button class="lb-btn ghost" type="button" data-lab="pick">📷 Фото</button><button class="lb-btn ghost" type="button" data-lab="unimg" id="lb-unimg" hidden>Убрать фото</button></div>' +
+      '<input type="file" id="lb-file" accept="image/*" hidden>' +
+      '<button class="lb-btn" type="button" data-lab="st:pub">Опубликовать</button></div>' +
+      '<button class="lb-btn ghost" type="button" data-lab="home">Назад</button>');
+  }
+  function paintPrev() {
+    var p = $('#lb-prev'); if (!p) return;
+    if (COMP.img) { p.style.background = '#000'; p.innerHTML = '<img alt="" src="' + COMP.img + '">'; }
+    else { var t = (($('#lb-st') || {}).value || '').trim(); p.style.background = GRADS[COMP.bg]; p.textContent = t || 'Ваш текст появится здесь'; }
+    var u = $('#lb-unimg'); if (u) u.hidden = !COMP.img;
+  }
+  function pickFile(f) {
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 720 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        var out = c.toDataURL('image/jpeg', 0.7);
+        if (out.length > 300000) out = c.toDataURL('image/jpeg', 0.5);
+        COMP.img = out; paintPrev();
+      };
+      im.onerror = function () { L.toast('Не удалось открыть фото'); };
+      im.src = r.result;
+    };
+    r.readAsDataURL(f);
+  }
+  function publishStory() {
+    var t = String(($('#lb-st') || {}).value || '').trim();
+    if (!t && !COMP.img) { L.toast('Добавьте текст или фото'); return; }
+    L.db.collection('stories').add({ uid: L.uid, nick: L.cur || '', text: t.slice(0, 200), bg: COMP.bg, img: COMP.img || null, ts: Date.now() })
+      .then(function () { L.toast('История опубликована'); renderStrip(); openLab(); }).catch(fail);
+  }
+
+  /* ---------- игры: крестики-нолики ---------- */
+  function winnerOf(b) {
+    for (var i = 0; i < LINES.length; i++) {
+      var a = LINES[i][0], c = LINES[i][1], d = LINES[i][2];
+      if (b[a] && b[a] === b[c] && b[a] === b[d]) return b[a];
+    }
+    return b.indexOf('') < 0 ? 'draw' : null;
+  }
+  function openGames() {
+    css();
+    L.openSheet('<div class="grab"></div><div class="lb-hero"><h2>Игры</h2><p>Крестики-нолики с собеседником.</p></div>' +
+      '<div class="lb-sec">Новая игра</div><div class="lb-card" id="lb-contacts"><p style="margin:0;opacity:.7">Загрузка…</p></div>' +
+      '<div class="lb-sec">Мои игры</div><div class="lb-card" id="lb-mygames"><p style="margin:0;opacity:.7">Загрузка…</p></div>' +
+      '<button class="lb-btn ghost" type="button" data-lab="home">Назад</button>');
+    loadContacts().then(function (list) {
+      var h = list.length ? list.map(function (c) {
+        return '<button class="lb-row" type="button" data-lab="newgame" data-pid="' + esc(c.id) + '" data-name="' + esc(c.name) + '"><span style="flex:1">' + esc(c.name) + '</span><small>Играть</small></button>';
+      }).join('') : '<p style="margin:0;opacity:.7">В чатах пока нет контактов.</p>';
+      var el = $('#lb-contacts'); if (el) el.innerHTML = h;
+    }).catch(fail);
+    L.db.collection('games').where('players', 'array-contains', L.uid).get().then(function (s) {
+      var h = '';
+      s.forEach(function (d) {
+        var g = d.data() || {}, other = (g.players || []).filter(function (p) { return p !== L.uid; })[0];
+        var st = g.winner ? (g.winner === 'draw' ? 'Ничья' : g.winner === L.uid ? 'Вы выиграли' : 'Вы проиграли') : (g.turn === L.uid ? 'Ваш ход' : 'Ход соперника');
+        h += '<button class="lb-row" type="button" data-lab="opengame" data-id="' + esc(d.id) + '"><span style="flex:1"><b>' + esc((g.names || {})[other] || 'Соперник') + '</b><small style="display:block">' + st + '</small></span><small>›</small></button>';
+      });
+      var el = $('#lb-mygames'); if (el) el.innerHTML = h || '<p style="margin:0;opacity:.7">Игр пока нет.</p>';
+    }).catch(fail);
+  }
+  function newGame(pid, pname) {
+    var g = { players: [L.uid, pid], names: {}, marks: {}, board: ['', '', '', '', '', '', '', '', ''], turn: L.uid, winner: null, ts: Date.now() };
+    g.names[L.uid] = L.cur || 'Вы'; g.names[pid] = pname || 'Соперник';
+    g.marks[L.uid] = 'X'; g.marks[pid] = 'O';
+    return L.db.collection('games').add(g).then(function (ref) { openGame(ref.id); }).catch(fail);
+  }
+  function openGame(gid) {
+    css();
+    var ref = L.db.collection('games').doc(gid);
+    if (UNSUB) { UNSUB(); UNSUB = null; }
+    UNSUB = ref.onSnapshot(function (d) {
+      if (!d.exists) { L.toast('Игра не найдена'); return; }
+      var g = d.data(), other = g.players.filter(function (p) { return p !== L.uid; })[0];
+      var mine = g.marks[L.uid];
+      var status = g.winner ? (g.winner === 'draw' ? 'Ничья!' : g.winner === L.uid ? 'Вы выиграли!' : 'Вы проиграли.') : (g.turn === L.uid ? 'Ваш ход (' + mine + ')' : 'Ход соперника');
+      var cells = g.board.map(function (c, i) {
+        return '<button class="lb-cell" type="button" data-lab="cell" data-id="' + esc(gid) + '" data-i="' + i + '"' + (c || g.winner || g.turn !== L.uid ? ' disabled' : '') + '>' + esc(c) + '</button>';
+      }).join('');
+      L.openSheet('<div class="grab"></div><div class="lb-hero"><h2>Против ' + esc((g.names || {})[other] || 'соперника') + '</h2><p>' + status + '</p></div>' +
+        '<div class="lb-card"><div class="lb-grid">' + cells + '</div></div>' +
+        '<button class="lb-btn ghost" type="button" data-lab="games">К играм</button>');
+    }, function (e) { fail(e); });
+  }
+  function move(gid, i) {
+    var ref = L.db.collection('games').doc(gid);
+    return L.db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (s) {
+        if (!s.exists) throw new Error('игра не найдена');
+        var g = s.data();
+        if (g.winner) throw new Error('игра окончена');
+        if (g.turn !== L.uid) throw new Error('сейчас ход соперника');
+        if (g.board[i]) throw new Error('клетка занята');
+        var b = g.board.slice(); b[i] = g.marks[L.uid];
+        var w = winnerOf(b), other = g.players.filter(function (p) { return p !== L.uid; })[0];
+        tx.update(ref, { board: b, turn: w ? L.uid : other, winner: w ? (w === 'draw' ? 'draw' : L.uid) : null });
+      });
+    }).catch(function (e) { L.toast(e && e.message ? e.message : 'Не получилось'); });
+  }
+
+  /* ---------- отложенные сообщения ---------- */
+  function getSched() { try { return JSON.parse(localStorage.getItem(SKEY) || '[]'); } catch (e) { return []; } }
+  function setSched(a) { try { localStorage.setItem(SKEY, JSON.stringify(a)); } catch (e) {} }
+  function tickSched() {
+    if (!L.uid || !L.db) return;
+    var now = Date.now(), list = getSched();
+    var due = list.filter(function (x) { return x.at <= now; });
+    if (!due.length) return;
+    setSched(list.filter(function (x) { return x.at > now; }));
+    due.forEach(function (x) {
+      sendText(x.pid, x.text).then(function () { L.toast('Отправлено: ' + x.pname); })
+        .catch(function () { var a = getSched(); a.push(x); setSched(a); });
+    });
+  }
+  function openSched() {
+    css();
+    var pending = getSched().map(function (x) {
+      return '<button class="lb-row" type="button" data-lab="delsched" data-id="' + esc(x.id) + '"><span style="flex:1"><b>' + esc(x.pname) + '</b><div>' + esc(x.text) +
+        '</div><small>' + new Date(x.at).toLocaleString('ru-RU') + '</small></span><small>Отменить</small></button>';
+    }).join('');
+    L.openSheet('<div class="grab"></div><div class="lb-hero"><h2>Отложенные</h2><p>Отправятся в нужное время, пока приложение открыто.</p></div>' +
+      '<div class="lb-card"><select class="lb-in" id="lb-sc"><option>Загрузка…</option></select>' +
+      '<textarea class="lb-in" id="lb-stx" rows="2" placeholder="Текст сообщения"></textarea>' +
+      '<input class="lb-in" id="lb-sat" type="datetime-local">' +
+      '<button class="lb-btn" type="button" data-lab="addsched">Запланировать</button></div>' +
+      '<div class="lb-sec">В очереди</div><div class="lb-card">' + (pending || '<p style="margin:0;opacity:.7">Пусто.</p>') + '</div>' +
+      '<button class="lb-btn ghost" type="button" data-lab="home">Назад</button>');
+    loadContacts().then(function (list) {
+      var sel = $('#lb-sc'); if (!sel) return;
+      sel.innerHTML = list.length ? list.map(function (c) { return '<option value="' + esc(c.id) + '" data-name="' + esc(c.name) + '">' + esc(c.name) + '</option>'; }).join('') : '<option value="">Нет контактов</option>';
+    }).catch(fail);
+  }
+  function addSched() {
+    var sel = $('#lb-sc'), opt = sel && sel.options[sel.selectedIndex], pid = sel && sel.value;
+    var text = String(($('#lb-stx') || {}).value || '').trim(), at = new Date(($('#lb-sat') || {}).value || '').getTime();
+    if (!pid) { L.toast('Выберите контакт'); return; }
+    if (!text) { L.toast('Введите текст'); return; }
+    if (!(at > Date.now())) { L.toast('Выберите время в будущем'); return; }
+    var a = getSched(); a.push({ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), pid: pid, pname: opt ? opt.getAttribute('data-name') : 'Контакт', text: text.slice(0, 1000), at: at });
+    setSched(a); L.toast('Запланировано'); openSched();
+  }
+
+  /* ---------- главный экран лаборатории ---------- */
+  function openLab() {
+    css();
+    L.openSheet('<div class="grab"></div><div class="lb-hero"><h2>Лаборатория</h2><p>Новые функции LumoChat.</p></div>' +
+      '<div class="lb-card"><button class="lb-row" type="button" data-lab="story"><span style="font-size:22px">📝</span><span style="flex:1"><b>Истории 24 часа</b><small style="display:block">Опубликуйте и посмотрите, что пишут другие</small></span><small>›</small></button>' +
+      '<button class="lb-row" type="button" data-lab="games"><span style="font-size:22px">❌</span><span style="flex:1"><b>Игры в чате</b><small style="display:block">Крестики-нолики с собеседником</small></span><small>›</small></button>' +
+      '<button class="lb-row" type="button" data-lab="sched"><span style="font-size:22px">⏰</span><span style="flex:1"><b>Отложенные сообщения</b><small style="display:block">Отправить сообщение в нужное время</small></span><small>›</small></button></div>');
+  }
+  function $(s) { return document.querySelector(s); }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-lab]');
+    if (!t) return;
+    e.stopPropagation(); e.preventDefault();
+    var a = t.getAttribute('data-lab');
+    if (a === 'home') openLab();
+    else if (a === 'story' || a === 'compose') openComposer();
+    else if (a === 'sv') openViewer(t.getAttribute('data-uid'));
+    else if (a === 'vclose') closeViewer();
+    else if (a === 'vnext') { if (VIEW) { VIEW.si++; showItem(); } }
+    else if (a === 'vprev') prevItem();
+    else if (a === 'vdel') delStory(t.getAttribute('data-id'));
+    else if (a === 'pick') { var fi = document.getElementById('lb-file'); if (fi) fi.click(); }
+    else if (a === 'unimg') { COMP.img = null; paintPrev(); }
+    else if (a === 'bg') { COMP.bg = +t.getAttribute('data-i'); document.querySelectorAll('.lb-sw').forEach(function (x, i) { x.classList.toggle('on', i === COMP.bg); }); paintPrev(); }
+    else if (a === 'games') openGames();
+    else if (a === 'sched') openSched();
+    else if (a === 'st:pub') publishStory();
+    else if (a === 'newgame') newGame(t.getAttribute('data-pid'), t.getAttribute('data-name'));
+    else if (a === 'opengame') openGame(t.getAttribute('data-id'));
+    else if (a === 'cell') move(t.getAttribute('data-id'), +t.getAttribute('data-i'));
+    else if (a === 'addsched') addSched();
+    else if (a === 'delsched') { setSched(getSched().filter(function (x) { return x.id !== t.getAttribute('data-id'); })); openSched(); }
+  }, true);
+
+  var prevOpen = L.open;
+  L.open = function (a) {
+    if (a === 'lab') { if (!L.uid) { L.toast('Откройте приложение полностью'); return; } return openLab(); }
+    return prevOpen ? prevOpen(a) : undefined;
+  };
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'lb-st') paintPrev(); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'lb-file') pickFile(e.target.files && e.target.files[0]); });
+  setInterval(function () { css(); ensureStrip(); if (L.uid && L.db && !STARTED) startStories(); }, 1500);
+  setInterval(function () { if (STARTED) refreshContacts(); }, 60000);
+  function openLumo() {
+    css();
+    L.openSheet('<div class="grab"></div><div class="lb-hero"><h2>LumoChat</h2><p>Добро пожаловать!</p></div>' +
+      '<div class="lb-card"><b>Что нового</b>' +
+      '<div>📝 Истории 24 часа: кружки сверху в чатах</div>' +
+      '<div>❌ Игры в чате: крестики-нолики</div>' +
+      '<div>⏰ Отложенные сообщения</div>' +
+      '<div>💬 Реакции, ответы и комментарии в группах и каналах</div></div>' +
+      '<button class="lb-btn" type="button" data-lab="home">Открыть Лабораторию</button>');
+  }
+  document.addEventListener('click', function (e) {
+    var r = e.target.closest && e.target.closest('[data-lumo]');
+    if (r) openLumo();
+  }, false);
+  setInterval(tickSched, 10000);
+})();
+</script>
+
+<style id="gx-extra">
+.gx-q{border-left:3px solid #6db3ff;background:rgba(109,179,255,.14);border-radius:8px;padding:4px 8px;margin:0 0 4px;font-size:13px;opacity:.92;overflow:hidden}
+.gx-q b{display:block}
+.gx-rxrow{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
+.gx-rxb{border:0;background:var(--surface-2);border-radius:14px;padding:6px 9px;font-size:20px;cursor:pointer}
+.gx-rcs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.gx-rc{border:0;border-radius:12px;padding:2px 8px;font-size:13px;background:rgba(127,127,127,.2);color:inherit;cursor:pointer}
+.gx-rc.on{background:rgba(109,179,255,.4)}
+.gx-rp{display:flex;align-items:center;gap:8px;padding:6px 12px;border-top:1px solid var(--line)}
+.gx-rp[hidden]{display:none}
+.gx-rpt{flex:1;min-width:0;border-left:3px solid #6db3ff;padding-left:8px;font-size:13px;overflow:hidden}
+.gx-rpt b{display:block}
+.gx-rpt span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
+.gx-rpx{border:0;background:none;font-size:18px;color:inherit;cursor:pointer}
+</style>
+
+<style id="gx-cm-extra">
+.gx-cmb{border:0;background:none;color:inherit;opacity:.75;font-size:13px;cursor:pointer;padding:4px 0 0;display:block}
+.gx-cmq{border-left:3px solid #6db3ff;padding:4px 10px;margin:8px 0;font-size:14px;opacity:.92;overflow-wrap:anywhere}
+.gx-cmq b{display:block;font-size:13px}
+.gx-cml{max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.gx-cmc{background:var(--surface-2);border-radius:14px;padding:6px 10px;font-size:15px;overflow-wrap:anywhere}
+.gx-cmc.me{background:rgba(109,179,255,.22);cursor:pointer}
+.gx-cmn{display:block;font-size:12px;font-weight:700;opacity:.7}
+.gx-cmt{display:block;text-align:right;font-size:11px;opacity:.55}
+.gx-cme{opacity:.6;font-size:14px;text-align:center;padding:8px}
+.gx-cmin{display:flex;gap:8px;align-items:center}
+.gx-cmin input{flex:1;min-width:0;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;padding:10px 12px}
+</style>
+
 </body></html>
