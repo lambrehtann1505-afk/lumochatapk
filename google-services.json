@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "233810289001",
+    "project_id": "lumochat-d7739",
+    "storage_bucket": "lumochat-d7739.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:233810289001:android:69ce4a7f35e2c40b419df8",
+        "android_client_info": {
+          "package_name": "com.lumo.chat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4gCEbEeHRSfTa7SuWEyJl6jd7_gAWXzw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
