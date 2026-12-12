@@ -3570,8 +3570,8 @@ body.in-home .auth-bg i:nth-child(3){bottom:auto;top:-140px}
     pls: ['Пульс иконки вкладки', 'off', [['off', 'выкл'], ['on', 'вкл']]],
     bsh: ['Тень сообщений', 'off', [['off', 'нет'], ['on', 'есть']]],
     shn: ['Блик на кнопках', 'on', [['on', 'есть'], ['off', 'нет']]],
-    qv: ['Качество видео', 'm', [['l', 'Низкое'], ['m', 'Среднее'], ['h', 'Высокое'], ['x', 'Максимальное']]],
-    qc: ['Качество кружков', 'm', [['l', 'Низкое'], ['m', 'Среднее'], ['h', 'Высокое'], ['x', 'Максимальное']]],
+    qv: ['Качество видео', 'h', [['l', 'Низкое'], ['m', 'Среднее'], ['h', 'Высокое'], ['x', 'Максимальное']]],
+    qc: ['Качество кружков', 'h', [['l', 'Низкое'], ['m', 'Среднее'], ['h', 'Высокое'], ['x', 'Максимальное']]],
     qa: ['Качество голосовых', 'm', [['l', 'Низкое'], ['m', 'Среднее'], ['h', 'Высокое'], ['x', 'Максимальное']]],
     qp: ['Качество фото', 'm', [['l', 'Низкое'], ['m', 'Среднее'], ['h', 'Высокое'], ['x', 'Максимальное']]],
     navs: ['Стиль меню', 'm3', [['m3', 'Material 3'], ['tg', 'Telegram'], ['max', 'MAX'], ['ios', 'iOS 27']]],
@@ -3975,8 +3975,11 @@ var BADGES = [
     openSheet('<div class="grab"></div><div class="pfx-hero">' + bigAv(p) + '<div class="pf-n" id="pf-n">' + esc(p.n) + bdgHtml(bdgOf(p.id)) + '</div><div class="pfx-st" id="pf-stt"></div></div>' +
       '<div class="pfx-act">' +
       '<button class="pfx-a" type="button" data-act="write:' + I + '">' + ic('M4 5h16v11H9l-5 4z') + '<span>Написать</span></button>' +
+      (bl || p.fav ? '' : '<button class="pfx-a" type="button" data-act="call:' + I + '"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg><span>Позвонить</span></button>') +
       '<button class="pfx-a" type="button" data-act="gift:' + I + '">' + ic('M4 9h16v4H4zM5 13h14v7H5zM12 9v11M12 9S9 8 9 6a2 2 0 014 0M12 9s3-1 3-3a2 2 0 00-4 0') + '<span>Подарок</span></button>' +
-      '<button class="pfx-a' + (bl ? ' on' : '') + '" type="button" data-act="' + (bl ? 'unblock:' : 'block:') + I + '">' + ic('M12 3a9 9 0 100 18 9 9 0 000-18zM5.6 5.6l12.8 12.8') + '<span>' + (bl ? 'Разблокировать' : 'Заблокировать') + '</span></button></div>' +
+      '<button class="pfx-a' + (bl ? ' on' : '') + '" type="button" data-act="' + (bl ? 'unblock:' : 'block:') + I + '">' + ic('M12 3a9 9 0 100 18 9 9 0 000-18zM5.6 5.6l12.8 12.8') + '<span>' + (bl ? 'Разблокировать' : 'Заблокировать') + '</span></button>' +
+      '<button class="pfx-a" type="button" data-act="copy:' + I + '">' + ic('M9 9h10v10H9zM5 15V5h10') + '<span>Копировать ник</span></button>' +
+      '<button class="pfx-a" type="button" data-act="rep:' + I + '">' + ic('M5 21V4M5 4h11l-2 4 2 4H5') + '<span>Пожаловаться</span></button></div>' +
       '<div class="pfx-card"><div class="pfx-r"><small>Имя пользователя</small><b>@' + esc(p.nick) + '</b></div>' +
       '<div class="pfx-r"><small>О себе</small><div class="pf-b" id="pf-bio"></div></div>' +
       '<div class="pfx-r"><small>В LumoChat с</small><div class="pf-s" id="pf-since"></div></div></div>' +
@@ -4032,6 +4035,9 @@ var BADGES = [
     e.stopPropagation(); var a = b.dataset.act, i = a.indexOf(':'), k = i < 0 ? a : a.slice(0, i), id = i < 0 ? '' : a.slice(i + 1);
     if (k === 'profile') { var q = P[id]; closeSheet(); setTimeout(function () { q && openProfile(q); }, 250); }
     else if (k === 'write') { var w = P[id]; closeSheet(); if (w) { if (curPeer && curPeer.id === id) return; openChat(w); } }
+    else if (k === 'call') { var cp = P[id]; closeSheet(); if (cp) { openChat(cp); setTimeout(function () { if (curPeer && curPeer.id === id && !curPeer.fav) startCall(curPeer); }, 350); } }
+    else if (k === 'copy') { var cq = P[id]; if (cq) { copyText('@' + cq.nick); toast('Ник скопирован'); } }
+    else if (k === 'rep') { closeSheet(); setTimeout(function () { openReport(id); }, 250); }
     else if (k === 'gift') { closeSheet(); setTimeout(function () { openGift(id); }, 250); }
     else if (k === 'block') { closeSheet(); blockUser(id); }
     else if (k === 'unblock' || k === 'unblock-cur') { closeSheet(); unblockUser(id || (curPeer && curPeer.id)); }
@@ -4980,6 +4986,21 @@ var BADGES = [
   }
   function waitConnect() { clearTimeout(connTO); connTO = setTimeout(function () { if (!wasConn) { toast('Не удалось соединиться'); endCall(false); } }, 25000); }
   function flushCand() { var q = candQ; candQ = []; q.forEach(function (c) { if (pc) pc.addIceCandidate(c).catch(function () {}); }); }
+  /* Битрейт и приоритет картинки для звонка: без этого браузер сильно занижает качество */
+  function tuneSenders(p) {
+    if (!p || !p.getSenders) return;
+    p.getSenders().forEach(function (s) {
+      if (!s.track || !s.getParameters) return;
+      try {
+        var prm = s.getParameters();
+        if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+        var vid = s.track.kind === 'video';
+        prm.encodings[0].maxBitrate = vid ? 2500000 : 64000;
+        prm.degradationPreference = vid ? 'maintain-resolution' : 'maintain-framerate';
+        s.setParameters(prm).catch(function () {});
+      } catch (e) {}
+    });
+  }
   function setupPc(ref, t) {
     candQ = []; wasConn = false; gotAns = false;
     pc = new RTCPeerConnection(ICE);
@@ -5000,7 +5021,7 @@ var BADGES = [
     pc.onicecandidate = function (e) { if (e.candidate) ref.collection('cand').add({ from: uid, t: t, c: JSON.stringify(e.candidate) }).catch(function () {}); };
     var chk = function () {
       if (!pc) return; var st = pc.connectionState || pc.iceConnectionState;
-      if (st === 'connected' || st === 'completed') { onConnected(); }
+      if (st === 'connected' || st === 'completed') { tuneSenders(pc); onConnected(); }
       else if (st === 'disconnected') { if (wasConn) { startReconnecting(); } else { clearTimeout(discT); discT = setTimeout(function () { toast('Не удалось соединиться'); endCall(false); }, 7000); } }
       else if (st === 'failed') {
         if (wasConn) { startReconnecting(); } else { toast('Не удалось соединиться'); endCall(false); }
@@ -5138,7 +5159,7 @@ var BADGES = [
     unCalls = db.collection('calls').where('to', '==', uid).where('status', '==', 'ringing').onSnapshot(function (s) {
       s.docChanges().forEach(function (ch) {
         if (ch.type === 'removed') { if (incoming && incoming.ref.id === ch.doc.id && !pc) endCall(true); return; }
-        var x = ch.doc.data(); if (Math.abs(Date.now() - x.t) > 120000 || isBlocked(x.from)) return;
+        var x = ch.doc.data(); if (!x || isNaN(x.t) || Math.abs(Date.now() - x.t) > 600000 || isBlocked(x.from)) return;
         if (pc || incoming) { if (!(incoming && incoming.ref.id === ch.doc.id)) ch.doc.ref.update({ status: 'ended', busy: true }).catch(function () {}); return; }
         incoming = { ref: ch.doc.ref, x: x };
         ch.doc.ref.update({ rang: true }).catch(function () {});
@@ -5146,7 +5167,9 @@ var BADGES = [
         if (window.Notification && Notification.permission === 'granted' && document.hidden) { try { new Notification(x.fromName || 'LumoChat', { body: 'Входящий звонок' }); } catch (e) {} }
         clearTimeout(ringTO); ringTO = setTimeout(function () { if (incoming && !pc) endCall(false); }, 50000);
       });
-    }, function () {});
+    }, function (err) {
+      toast(err && err.code === 'permission-denied' ? 'Входящие звонки: нет доступа (проверьте правила Firestore)' : 'Входящие звонки: нет связи с сервером');
+    });
   }
   $('#call-acc').addEventListener('click', function () {
     var inc = incoming; if (!inc || pc) return; flashAt($('#call-acc'), 'g'); vib(25); $('#call').classList.remove('in'); $('#call').classList.add('acpt'); $('#call-acc').hidden = true; callSt('Соединение…'); setLb('call-end', 'Завершить'); stopRing(); clearTimeout(ringTO);
@@ -5167,7 +5190,7 @@ var BADGES = [
           pc.setRemoteDescription(x.reanswV).catch(function(){});
         }
       }, function () {});
-    }).catch(function (e) { endCall(false); toast(micErr(e)); });
+    }).catch(function (e) { endCall(false); toast(e && e.code === 'permission-denied' ? 'Звонок не отправлен: нет доступа к звонкам (правила Firestore)' : micErr(e)); });
   });
   $('#call-mute').addEventListener('click', function () {
     if (!localSt) return; var off = localSt.getAudioTracks().some(function (t) { return t.enabled; });
@@ -5520,7 +5543,7 @@ var BADGES = [
       actRow('🎨', 'linear-gradient(135deg,#ff9ec7,#7db4ff)', 'Цвет приложения', 'Акцент интерфейса', 'theme', '<span class="pa">Выбрать</span>') +
       actRow('🚪', 'linear-gradient(135deg,#ff7a8a,#e0405a)', 'Выход', '', 'logout', '', 1);
     h += '<h3 class="pr-l">Плагины</h3>' + plCards();
-    if (cur === VB_OWNER) h += '<h3 class="pr-l">Разработчик</h3>' + actRow('🛠', 'linear-gradient(135deg,#444,#888)', 'Панель разработчика', 'Только для создателя', 'dev', '<span class="pa">Открыть</span>'); setHtml('#pr-rows', h);
+    if (cur === VB_OWNER || window.LXP_DEV) h += '<h3 class="pr-l">Разработчик</h3>' + actRow('🛠', 'linear-gradient(135deg,#444,#888)', 'Панель разработчика', 'Только для создателя', 'dev', '<span class="pa">Открыть</span>'); setHtml('#pr-rows', h);
     if (SEC == null) secLoad();
     if (ME_MAIL == null && db && uid) { ME_MAIL = ''; db.collection('private').doc(uid).get().then(function (d) { ME_MAIL = (d.exists && d.data().email) || ''; if (spOpen === 'profile') renderProfile(me() || r); }).catch(function () { if (spOpen === 'profile') renderProfile(me() || r); }); }
   }
@@ -8091,6 +8114,7 @@ html[data-navs=m3] .tab .nb{right:4px;top:2px}
 .pf-st small{font-size:11.5px;color:var(--muted)}
 .pf-ac{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin-top:10px}
 .pf-ac button{height:42px;border:0;border-radius:14px;background:rgba(var(--acc),.18);color:var(--accent);font:700 13px var(--font-body)}
+.pfx-act{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 </style>
 <script id="app-style">
 (function(){
@@ -8922,6 +8946,20 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
     roomRef(G.id).collection('m').add(o).catch(function () {});
   }
 
+  function tuneSenders(p) {
+    if (!p || !p.getSenders) return;
+    p.getSenders().forEach(function (s) {
+      if (!s.track || !s.getParameters) return;
+      try {
+        var prm = s.getParameters();
+        if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+        var vid = s.track.kind === 'video';
+        prm.encodings[0].maxBitrate = vid ? 2500000 : 64000;
+        prm.degradationPreference = vid ? 'maintain-resolution' : 'maintain-framerate';
+        s.setParameters(prm).catch(function () {});
+      } catch (e) {}
+    });
+  }
   function makePeer(pid) {
     var P = { pid: pid, pc: null, polite: L.uid > pid, making: false, ignore: false, q: [], screens: {}, audio: document.createElement('audio') };
     P.audio.autoplay = true; P.audio.playsInline = true; P.audio.style.display = 'none'; document.body.appendChild(P.audio);
@@ -8950,7 +8988,7 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
         sendSig(pid, { d: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
       }).catch(function () {}).then(function () { P.making = false; });
     };
-    pc.onconnectionstatechange = function () { if (pc.connectionState === 'failed') { L.toast('Связь с участником потеряна'); } };
+    pc.onconnectionstatechange = function () { if (pc.connectionState === 'connected') tuneSenders(pc); if (pc.connectionState === 'failed') { L.toast('Связь с участником потеряна'); } };
     renderTiles();
   }
 
@@ -9398,13 +9436,65 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
   var L = window.LXP; if (!L) return;
   var OWNER = 'arti_rbx15052';
   var IMG_RE = /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+\/=]+$/;
+  var FV = firebase.firestore.FieldValue;
+  var T = null, TAB = 'target', ROLE = null, DEVS = null;
+
   function $(s) { return document.querySelector(s); }
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function num(id) { return Math.floor(+(($(id) || {}).value) || 0); }
+  function fail(e) { L.toast('Не получилось: ' + ((e && e.message) || 'нет прав. Проверьте правила Firestore')); }
   function isOwner() { return L.cur === OWNER; }
-  function me() { return L.me() || {}; }
-  function save(f) { L.saveUser(f); }
+  function owner() { return isOwner(); }
+  /* уровень: owner / full / limited / null */
+  function level() { return isOwner() ? 'owner' : ROLE; }
+  function can(act) {
+    var lv = level(); if (!lv) return false;
+    if (act === 'badge') return true;
+    if (act === 'roles') return lv === 'owner';
+    return lv === 'owner' || lv === 'full';
+  }
 
-  /* ---- галочки из базы: видны всем ---- */
+  /* ---------- стиль ---------- */
+  function css() {
+    if (document.getElementById('dv-css')) return;
+    var s = document.createElement('style'); s.id = 'dv-css';
+    s.textContent =
+      '@keyframes dvIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}' +
+      '@keyframes dvPop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}' +
+      '@keyframes dvShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}' +
+      '.dv-hero{border-radius:24px;padding:16px;background:linear-gradient(120deg,rgba(143,110,232,.6),rgba(59,156,255,.42),rgba(143,110,232,.6));background-size:200% 200%;animation:dvShift 9s ease-in-out infinite,dvIn .45s cubic-bezier(.2,.8,.2,1) both;margin:6px 0 12px;position:relative;overflow:hidden;box-shadow:0 18px 40px -22px rgba(var(--glow),.9)}' +
+      '.dv-hero h2{margin:0 0 4px}.dv-hero .sub{margin:0;opacity:.85}' +
+      '.dv-chip{display:inline-block;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.28)}' +
+      '.dv-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}' +
+      '.dv-st{background:rgba(0,0,0,.25);border-radius:16px;padding:10px;text-align:center;transition:transform .2s}.dv-st:active{transform:scale(.97)}.dv-st b{display:block;font-size:19px;transition:opacity .25s}.dv-st small{opacity:.8}' +
+      '.dv-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.dv-tabs::-webkit-scrollbar{display:none}' +
+      '.dv-tab{flex:none;border:0;border-radius:999px;padding:9px 16px;background:var(--surface-2);color:var(--fg);font-weight:700;font-size:13px;cursor:pointer;transition:background .3s,color .3s,transform .15s,box-shadow .3s}' +
+      '.dv-tab:active{transform:scale(.94)}.dv-tab.on{background:var(--accent);color:var(--on-accent);box-shadow:0 8px 18px -8px rgba(var(--glow),.9)}' +
+      '.dv-sec{font-size:12px;color:var(--muted);font-weight:800;margin:14px 2px 6px;text-transform:uppercase;letter-spacing:.5px}' +
+      '.dv-card{border-radius:20px;background:var(--surface-2);padding:12px;display:flex;flex-direction:column;gap:10px;margin:6px 0;animation:dvIn .4s cubic-bezier(.2,.8,.2,1) both}' +
+      '.dv-row{display:flex;align-items:center;gap:10px;animation:dvIn .4s cubic-bezier(.2,.8,.2,1) both}.dv-row .dv-grow{flex:1;min-width:0}' +
+      '.dv-row .dv-grow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dv-row small{color:var(--muted)}' +
+      '.dv-ic{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:var(--surface);font-size:19px;flex:none;transition:transform .3s cubic-bezier(.3,1.5,.5,1)}.dv-row:hover .dv-ic{transform:rotate(-8deg) scale(1.08)}' +
+      '.dv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
+      '.dv-btn{border:0;border-radius:16px;padding:12px 10px;font-weight:700;font-size:14px;background:var(--surface);color:var(--fg);cursor:pointer;text-align:center;transition:transform .15s cubic-bezier(.3,1.4,.6,1),box-shadow .25s,filter .25s,background .25s;-webkit-tap-highlight-color:transparent}' +
+      '.dv-btn:hover{filter:brightness(1.08)}' +
+      '.dv-btn:active{transform:scale(.94)}' +
+      '.dv-btn.pri{background:linear-gradient(135deg,var(--accent),rgb(var(--acc2)));color:var(--on-accent);box-shadow:0 10px 22px -10px rgba(var(--glow),.95)}' +
+      '.dv-btn.bad{background:rgba(255,107,127,.18);color:#ff6b7f}' +
+      '.dv-in{width:100%;box-sizing:border-box;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;padding:12px 14px;transition:border-color .25s,box-shadow .25s}' +
+      '.dv-in:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(var(--acc),.18)}' +
+      '.dv-bd{display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:var(--surface);animation:dvIn .4s cubic-bezier(.2,.8,.2,1) both;transition:transform .2s}' +
+      '.dv-bd:active{transform:scale(.985)}' +
+      '.dv-bd .dv-grow{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.dv-ok{color:#4fd19a;font-size:12px;font-weight:800}' +
+      '.dv-confirm{text-align:center;padding:10px 4px;animation:dvIn .4s cubic-bezier(.2,.8,.2,1) both}.dv-confirm .dv-big{font-size:48px;display:inline-block;animation:dvPop .6s cubic-bezier(.3,1.6,.5,1) both}' +
+      '.dv-confirm p{font-size:16px;line-height:1.45;margin:10px 0 16px}' +
+      '@media (prefers-reduced-motion:reduce){.dv-hero,.dv-card,.dv-row,.dv-bd,.dv-confirm,.dv-confirm .dv-big{animation:none!important}.dv-btn,.dv-tab,.dv-ic,.dv-bd{transition:none!important}}';
+    document.head.appendChild(s);
+  }
+
+  /* ---------- галочки ---------- */
   function okBadge(b) { return b && /^cb[a-z0-9]{4,30}$/.test(b.id) && typeof b.name === 'string' && b.name.length <= 40 && IMG_RE.test(b.img || '') && b.img.length <= 90000; }
   function mkDef(b) {
     return { id: b.id, name: b.name, label: b.name, color: '#c9b8ff', desc: String(b.desc || '').slice(0, 300),
@@ -9414,136 +9504,287 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
     if (!L.db) return Promise.resolve();
     return L.db.collection('badges').get().then(function (s) {
       var list = L.badges();
-      s.forEach(function (d) {
-        var b = d.data(); if (!okBadge(b)) return;
-        if (!list.some(function (x) { return x.id === b.id; })) list.push(mkDef(b));
-      });
+      s.forEach(function (d) { var b = d.data(); if (!okBadge(b)) return; if (!list.some(function (x) { return x.id === b.id; })) list.push(mkDef(b)); });
     }).catch(function () {});
   }
-
-  function loadImage(f) {
+  function customBadges() { return L.badges().filter(function (b) { return /^cb/.test(b.id); }); }
+  function catalog() { return L.badges().filter(function (b) { return b.id !== 'premium' && b.id !== 'creator'; }); }
+  function squarePng(f, size) {
     return new Promise(function (res, rej) {
-      var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('img')); };
+      var im = new Image(); im.onerror = function () { rej(new Error('картинка не открылась')); };
+      im.onload = function () {
+        var c = document.createElement('canvas'); c.width = c.height = size; var g = c.getContext('2d');
+        var m = Math.min(im.naturalWidth, im.naturalHeight);
+        g.drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 0, 0, size, size);
+        res(c.toDataURL('image/png'));
+      };
       im.src = URL.createObjectURL(f);
     });
   }
-  function squarePng(f, size) {
-    return loadImage(f).then(function (im) {
-      var c = document.createElement('canvas'); c.width = c.height = size; var g = c.getContext('2d');
-      var m = Math.min(im.naturalWidth, im.naturalHeight);
-      g.drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 0, 0, size, size);
-      return c.toDataURL('image/png');
-    });
-  }
-
-  /* ---- панель ---- */
-  function sheet() {
-    var r = me(), owned = r.badges || [];
-    var prem = r.prem && r.prem.until > Date.now() ? new Date(r.prem.until).toLocaleDateString('ru-RU') : 'нет';
-    var rows = L.badges().filter(function (b) { return b.id !== 'premium' && b.id !== 'creator'; }).map(function (b) {
-      var on = owned.indexOf(b.id) >= 0, custom = /^cb/.test(b.id);
-      return '<div class="gi-row"><span style="flex:1">' + esc(b.name) + (custom ? ' <small>(своя)</small>' : '') + '</span>' +
-        '<button class="btn ghost" type="button" data-dv="bd" data-id="' + esc(b.id) + '">' + (on ? 'Снять' : 'Выдать') + '</button>' +
-        (custom ? '<button class="btn ghost" type="button" data-dv="rm" data-id="' + esc(b.id) + '">×</button>' : '') + '</div>';
-    }).join('');
-    L.openSheet('<div class="grab"></div><h2>Разработчик</h2>' +
-      '<p class="sub">Видно только вам. Lumies: ' + (r.lumies || 0) + ', звёзды: ' + (r.stars || 0) + ', Premium до: ' + prem + '.</p>' +
-      '<h3 class="pr-l">Lumies и звёзды</h3>' +
-      '<div class="input"><input id="dv-lum" type="number" placeholder="сколько Lumies"></div><div style="height:6px"></div>' +
-      '<button class="btn" type="button" data-dv="lum">Выдать Lumies</button><div style="height:8px"></div>' +
-      '<div class="input"><input id="dv-star" type="number" placeholder="сколько звёзд"></div><div style="height:6px"></div>' +
-      '<button class="btn" type="button" data-dv="star">Выдать звёзды</button>' +
-      '<h3 class="pr-l">LumoChat Premium</h3>' +
-      '<div class="ce-tools"><button class="btn" type="button" data-dv="prem" data-d="1">1 день</button><button class="btn" type="button" data-dv="prem" data-d="30">30 дней</button></div>' +
-      '<div class="ce-tools"><button class="btn" type="button" data-dv="prem" data-d="365">1 год</button><button class="btn" type="button" data-dv="prem" data-d="36500">Навсегда</button></div>' +
-      '<div class="input" style="margin-top:8px"><input id="dv-pd" type="number" placeholder="свой срок, дней"></div><div style="height:6px"></div>' +
-      '<button class="btn" type="button" data-dv="prem" data-custom="1">Выдать на свой срок</button><div style="height:6px"></div>' +
-      '<button class="btn ghost" type="button" data-dv="prem0">Убрать Premium</button>' +
-      '<h3 class="pr-l">Галочки</h3>' + (rows || '<p class="sub">Галочек пока нет.</p>') +
-      '<div style="height:10px"></div><button class="btn" type="button" data-dv="mk">+ Создать свою галочку из фото</button>');
-  }
-
-  function askBadge(f) {
-    L.openSheet('<div class="grab"></div><h2>Новая галочка</h2>' +
-      '<p class="sub">Название и текст, который появится при нажатии на галочку.</p>' +
-      '<div class="input"><input id="dv-bn" maxlength="40" placeholder="Название галочки"></div><div style="height:8px"></div>' +
-      '<div class="input"><input id="dv-bd" maxlength="300" placeholder="Текст при нажатии"></div><div style="height:10px"></div>' +
-      '<button class="btn" type="button" id="dv-bsave">Создать</button><div style="height:8px"></div>' +
-      '<button class="btn ghost" type="button" data-close>Отмена</button>');
-    var btn = $('#dv-bsave'); if (!btn) return;
-    btn.addEventListener('click', function () {
-      var name = String(($('#dv-bn') || {}).value || '').trim();
-      var desc = String(($('#dv-bd') || {}).value || '').trim();
-      if (!name) { L.toast('Введите название'); return; }
-      L.toast('Создаём галочку…');
-      squarePng(f, 64).then(function (img) {
-        if (!IMG_RE.test(img) || img.length > 90000) throw new Error('big');
-        var id = 'cb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        var b = { id: id, name: name, desc: desc, img: img, by: L.cur, ts: Date.now() };
-        return L.db.collection('badges').doc(id).set(b).then(function () {
-          L.badges().push(mkDef(b));
-          var r = me(); r.badges = (r.badges || []).concat([id]);
-          save({ badges: r.badges }); L.paintMyBadges();
-          L.closeSheet(); L.toast('Галочка «' + name + '» создана');
-          setTimeout(sheet, 80);
-        });
-      }).catch(function () { L.toast('Не получилось. Попробуйте другое фото'); });
-    });
-  }
   function pickBadgeImage() {
-    var inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
     document.body.appendChild(inp);
     inp.onchange = function () { var f = inp.files && inp.files[0]; inp.remove(); if (f) askBadge(f); };
     inp.click();
   }
+  function askBadge(f) {
+    L.openSheet('<div class="grab"></div><div class="dv-hero"><h2>Новая галочка</h2><p class="sub">Название и текст, который появится при нажатии.</p></div>' +
+      '<input class="dv-in" id="dv-bn" maxlength="40" placeholder="Название галочки"><div style="height:8px"></div>' +
+      '<input class="dv-in" id="dv-bd" maxlength="300" placeholder="Текст при нажатии"><div style="height:12px"></div>' +
+      '<button class="dv-btn pri" style="width:100%" type="button" id="dv-bsave">Создать галочку</button><div style="height:8px"></div>' +
+      '<button class="dv-btn" style="width:100%" type="button" data-dt="badges">Назад</button>');
+    var btn = $('#dv-bsave'); if (!btn) return;
+    btn.addEventListener('click', function () {
+      var name = String(($('#dv-bn') || {}).value || '').trim(), desc = String(($('#dv-bd') || {}).value || '').trim();
+      if (!name) { L.toast('Введите название'); return; }
+      squarePng(f, 64).then(function (img) {
+        if (!IMG_RE.test(img) || img.length > 90000) throw new Error('картинка слишком большая');
+        var id = 'cb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        var b = { id: id, name: name, desc: desc, img: img, by: L.cur, ts: Date.now() };
+        return L.db.collection('badges').doc(id).set(b).then(function () {
+          L.badges().push(mkDef(b)); L.toast('Галочка «' + name + '» создана'); TAB = 'badges'; mainSheet();
+        });
+      }).catch(fail);
+    });
+  }
 
-  function num(id) { return Math.floor(+(($(id) || {}).value) || 0); }
+  /* ---------- поиск ---------- */
+  function findByNick(nick) {
+    nick = String(nick || '').trim().replace(/^@/, '');
+    return L.db.collection('nicks').doc(nick).get().then(function (d) {
+      if (!d.exists) throw new Error('такой ник не найден');
+      var uid = d.data().uid;
+      return L.db.collection('users').doc(uid).get().then(function (u) {
+        var x = u.data() || {}; return { kind: 'user', id: uid, name: x.name || nick, nick: nick, data: x };
+      });
+    });
+  }
+  function findGroup(code) {
+    code = String(code || '').trim().replace(/^@/, '');
+    return L.db.collection('handles').doc(code).get().then(function (h) {
+      var gid = h.exists && h.data().gid ? h.data().gid : code;
+      return L.db.collection('groups').doc(gid).get().then(function (g) {
+        if (!g.exists) throw new Error('группа или канал не найдены');
+        var x = g.data() || {}; return { kind: 'group', id: gid, name: x.name || code, data: x };
+      });
+    });
+  }
+  function contacts() {
+    var out = [], seen = {};
+    document.querySelectorAll('#chat-list .chat[data-open]').forEach(function (r) {
+      var id = r.getAttribute('data-open'), nm = r.querySelector('.name');
+      if (!id || seen[id] || id === L.uid) return; seen[id] = 1;
+      out.push({ id: id, name: nm ? nm.textContent.trim() : 'Друг' });
+    });
+    return out;
+  }
+  function loadDevs() {
+    return L.db.collection('devs').get().then(function (s) { DEVS = {}; s.forEach(function (d) { DEVS[d.id] = d.data(); }); }).catch(function () { DEVS = DEVS || {}; });
+  }
 
+  /* ---------- окно подтверждения «Да / Нет» ---------- */
+  function confirmBox(icon, title, text, act) {
+    L.openSheet('<div class="grab"></div><div class="dv-confirm"><div class="dv-big">' + icon + '</div><h2>' + esc(title) + '</h2>' +
+      '<p>' + esc(text) + '</p><div class="dv-grid"><button class="dv-btn pri" type="button" id="dv-yes">Да</button>' +
+      '<button class="dv-btn" type="button" id="dv-no">Нет</button></div></div>');
+    var y = $('#dv-yes'), n = $('#dv-no');
+    if (y) y.addEventListener('click', function () { act(); });
+    if (n) n.addEventListener('click', function () { L.toast('Отменено'); mainSheet(); });
+  }
+  function whoTxt() { return T.kind === 'user' ? (T.nick ? '@' + T.nick : T.name) : 'группе «' + T.name + '»'; }
+  function refresh() {
+    if (!T) return mainSheet();
+    var ref = T.kind === 'user' ? L.db.collection('users').doc(T.id) : L.db.collection('groups').doc(T.id);
+    ref.get().then(function (d) { T.data = d.data() || {}; mainSheet(); }).catch(function () { mainSheet(); });
+  }
+  function write(f, msg) {
+    var ref = T.kind === 'user' ? L.db.collection('users').doc(T.id) : L.db.collection('groups').doc(T.id);
+    return ref.update(f).then(function () { if (msg) L.toast(msg); refresh(); }).catch(fail);
+  }
+
+  /* ---------- вкладки ---------- */
+  function tabsHtml() {
+    var list = [['target', 'Выдать']];
+    list.push(['badges', 'Галочки']);
+    if (level() === 'owner') list.push(['roles', 'Права']);
+    return '<div class="dv-tabs">' + list.map(function (t) {
+      return '<button class="dv-tab' + (TAB === t[0] ? ' on' : '') + '" type="button" data-dt="tab:' + t[0] + '">' + t[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function targetHtml() {
+    var d = T.data || {}, owned = d.badges || [], h = '';
+    h += '<div class="dv-card"><div class="dv-row"><div class="dv-ic">' + (T.kind === 'user' ? '👤' : '📣') + '</div>' +
+      '<div class="dv-grow"><b>' + esc(T.name) + '</b><small>' + (T.kind === 'user' ? '@' + esc(T.nick || '') : 'группа или канал') + '</small></div>' +
+      '<button class="dv-btn" type="button" data-dt="clear">Сменить</button></div></div>';
+    if (T.kind === 'user' && can('lum')) {
+      h += '<div class="dv-sec">Lumies</div><div class="dv-card"><input class="dv-in" id="dv-lum" type="number" placeholder="сколько Lumies">' +
+        '<div class="dv-grid"><button class="dv-btn pri" type="button" data-dv="lum:+">＋ Выдать</button><button class="dv-btn bad" type="button" data-dv="lum:-">− Забрать</button></div></div>';
+      h += '<div class="dv-sec">Звёзды</div><div class="dv-card"><input class="dv-in" id="dv-star" type="number" placeholder="сколько звёзд">' +
+        '<div class="dv-grid"><button class="dv-btn pri" type="button" data-dv="star:+">＋ Выдать</button><button class="dv-btn bad" type="button" data-dv="star:-">− Забрать</button></div></div>';
+      h += '<div class="dv-sec">LumoChat Premium</div><div class="dv-card"><div class="dv-grid">' +
+        '<button class="dv-btn" type="button" data-dv="prem:1">1 день</button><button class="dv-btn" type="button" data-dv="prem:30">30 дней</button>' +
+        '<button class="dv-btn" type="button" data-dv="prem:365">1 год</button><button class="dv-btn" type="button" data-dv="prem:36500">Навсегда</button></div>' +
+        '<input class="dv-in" id="dv-pd" type="number" placeholder="свой срок, дней">' +
+        '<div class="dv-grid"><button class="dv-btn pri" type="button" data-dv="prem:custom">Выдать на срок</button><button class="dv-btn bad" type="button" data-dv="prem:0">Забрать</button></div></div>';
+    }
+    h += '<div class="dv-sec">Галочки: ' + owned.length + ' выдано</div><div class="dv-card">';
+    catalog().forEach(function (b) {
+      var on = owned.indexOf(b.id) >= 0;
+      h += '<div class="dv-bd"><span class="dv-grow">' + esc(b.name) + (on ? ' <span class="dv-ok">✓ выдана</span>' : '') + '</span>' +
+        '<button class="dv-btn ' + (on ? 'bad' : 'pri') + '" type="button" data-dv="bd:' + (on ? '-' : '+') + ':' + esc(b.id) + '">' + (on ? 'Забрать' : 'Выдать') + '</button></div>';
+    });
+    if (!catalog().length) h += '<p class="sub">Галочек пока нет. Создайте во вкладке «Галочки».</p>';
+    h += '</div>';
+    return h;
+  }
+  function badgesTabHtml() {
+    var h = '<div class="dv-card"><button class="dv-btn pri" type="button" data-dt="mk">＋ Создать галочку из фото</button>' +
+      '<p class="sub" style="margin:0">Галочка появится у всех, кому её выдадите. Внешне не копируйте официальные значки.</p></div>';
+    h += '<div class="dv-sec">Все галочки (' + catalog().length + ')</div><div class="dv-card">';
+    catalog().forEach(function (b) {
+      h += '<div class="dv-bd"><span class="dv-grow">' + esc(b.name) + ' <small style="opacity:.7">' + (/^cb/.test(b.id) ? 'своя' : 'встроенная') + '</small></span>' +
+        (/^cb/.test(b.id) ? '<button class="dv-btn bad" type="button" data-dt="rmbadge:' + esc(b.id) + '">Удалить</button>' : '') + '</div>';
+    });
+    return h + '</div>';
+  }
+  function rolesTabHtml() {
+    var list = contacts(), h = '';
+    h += '<div class="dv-card"><div class="dv-sec" style="margin:0">Добавить по нику</div><input class="dv-in" id="dv-rnick" placeholder="ник пользователя">' +
+      '<div class="dv-grid"><button class="dv-btn" type="button" data-dt="rnick:full">Полный</button><button class="dv-btn" type="button" data-dt="rnick:limited">Только галочки</button></div></div>';
+    h += '<div class="dv-sec">Ваши контакты</div><div class="dv-card">';
+    if (!list.length) h += '<p class="sub" style="margin:0">В чатах пока нет контактов.</p>';
+    list.forEach(function (c) {
+      var lv = DEVS && DEVS[c.id] ? DEVS[c.id].level : null;
+      var label = lv === 'full' ? 'Полный доступ' : lv === 'limited' ? 'Только галочки' : 'Нет доступа';
+      h += '<div class="dv-row"><div class="dv-ic">' + (lv ? '🛠' : '👤') + '</div><div class="dv-grow"><b>' + esc(c.name) + '</b><small>' + label + '</small></div>' +
+        '<div class="dv-grid" style="grid-template-columns:1fr;width:132px;gap:6px">' +
+        '<button class="dv-btn pri" type="button" data-dt="role:' + esc(c.id) + ':full">Полный</button>' +
+        '<button class="dv-btn" type="button" data-dt="role:' + esc(c.id) + ':limited">Галочки</button>' +
+        (lv ? '<button class="dv-btn bad" type="button" data-dt="role:' + esc(c.id) + ':none">Убрать</button>' : '') + '</div></div>';
+    });
+    return h + '</div>';
+  }
+  function mainSheet() {
+    css();
+    var lv = level(), role = lv === 'owner' ? 'Создатель' : lv === 'full' ? 'Полный доступ' : 'Только галочки';
+    var stats = T && T.kind === 'user' && T.data ? '<div class="dv-stats"><div class="dv-st"><small>Lumies</small><b>' + (T.data.lumies || 0) + '</b></div>' +
+      '<div class="dv-st"><small>Звёзды</small><b>' + (T.data.stars || 0) + '</b></div><div class="dv-st"><small>Галочки</small><b>' + ((T.data.badges || []).length) + '</b></div></div>' : '';
+    var h = '<div class="grab"></div><div class="dv-hero"><span class="dv-chip">' + esc(role) + '</span><h2 style="margin-top:8px">Панель разработчика</h2>' +
+      '<p class="sub">Видно только вам и тем, кому вы выдали доступ.</p>' + stats + '</div>';
+    h += tabsHtml();
+    if (TAB === 'roles' && lv === 'owner') h += rolesTabHtml();
+    else if (TAB === 'badges') h += badgesTabHtml();
+    else {
+      h += '<div class="dv-card"><div class="dv-sec" style="margin:0">Кому выдать</div><div class="dv-grid">' +
+        '<button class="dv-btn" type="button" data-dt="nick">🔎 По нику</button><button class="dv-btn" type="button" data-dt="contact">👥 Контакты</button>' +
+        '<button class="dv-btn" style="grid-column:1/-1" type="button" data-dt="group">📣 Группа или канал</button></div></div>';
+      h += T ? targetHtml() : '<p class="sub">Выберите пользователя, группу или канал.</p>';
+    }
+    L.openSheet(h);
+  }
+  function nickSheet() {
+    L.openSheet('<div class="grab"></div><h2>По нику</h2><p class="sub">Ник без @.</p><input class="dv-in" id="dv-nick" placeholder="например arti_rbx15052"><div style="height:10px"></div>' +
+      '<button class="dv-btn pri" style="width:100%" type="button" data-dt="nickgo">Найти</button><div style="height:8px"></div><button class="dv-btn" style="width:100%" type="button" data-dt="main">Назад</button>');
+  }
+  function groupSheet() {
+    L.openSheet('<div class="grab"></div><h2>Группа или канал</h2><p class="sub">Ник канала или код группы.</p><input class="dv-in" id="dv-grp" placeholder="ник канала или код"><div style="height:10px"></div>' +
+      '<button class="dv-btn pri" style="width:100%" type="button" data-dt="grpgo">Найти</button><div style="height:8px"></div><button class="dv-btn" style="width:100%" type="button" data-dt="main">Назад</button>');
+  }
+  function contactSheet() {
+    var list = contacts();
+    var rows = list.length ? list.map(function (c) { return '<button class="dv-btn" style="width:100%;margin-bottom:6px" type="button" data-pc="' + esc(c.id) + '">' + esc(c.name) + '</button>'; }).join('') : '<p class="sub">В чатах пока нет контактов.</p>';
+    L.openSheet('<div class="grab"></div><h2>Контакты</h2><div class="gi-list">' + rows + '</div><button class="dv-btn" style="width:100%" type="button" data-dt="main">Назад</button>');
+  }
+
+  /* ---------- нажатия ---------- */
+  function setRole(uid, name, lv) {
+    var ref = L.db.collection('devs').doc(uid);
+    var doIt = function () {
+      var p = lv ? ref.set({ level: lv, name: name || '', by: L.cur, ts: Date.now() }) : ref.delete();
+      p.then(function () { L.toast(lv ? 'Доступ выдан' : 'Доступ убран'); return loadDevs(); }).then(function () { TAB = 'roles'; mainSheet(); }).catch(fail);
+    };
+    var txt = lv === 'full' ? 'Полный доступ: Lumies, звёзды, Premium и галочки.' : lv === 'limited' ? 'Только галочки.' : 'Доступ к панели будет убран.';
+    confirmBox(lv ? '🛠' : '🚫', lv ? 'Выдать доступ?' : 'Убрать доступ?', (name || 'Пользователь') + '. ' + txt, doIt);
+  }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('[data-dv]'); if (!t) return;
+    var t = e.target.closest && e.target.closest('[data-dt],[data-dv],[data-pc]');
+    if (!t) return;
     e.stopPropagation(); e.preventDefault();
-    if (!isOwner()) return;
-    var r = me(), k = t.getAttribute('data-dv');
-    if (k === 'lum') {
-      var n = num('#dv-lum'); if (!(n > 0)) { L.toast('Введите число'); return; }
-      r.lumies = (r.lumies || 0) + n; save({ lumies: r.lumies }); L.updateBalance(true);
-      L.toast('Выдано Lumies: ' + n); sheet();
-    } else if (k === 'star') {
-      var s = num('#dv-star'); if (!(s > 0)) { L.toast('Введите число'); return; }
-      r.stars = (r.stars || 0) + s; save({ stars: r.stars });
-      L.toast('Выдано звёзд: ' + s); sheet();
+    if (!level()) { L.toast('Панель доступна только тем, кому выдан доступ'); return; }
+    if (t.hasAttribute('data-pc')) {
+      var pid = t.getAttribute('data-pc');
+      L.db.collection('users').doc(pid).get().then(function (u) { var x = u.data() || {}; T = { kind: 'user', id: pid, name: x.name || 'Пользователь', nick: x.nick || '', data: x }; TAB = 'target'; mainSheet(); }).catch(fail);
+      return;
+    }
+    if (t.hasAttribute('data-dt')) {
+      var a = t.getAttribute('data-dt'), p = a.split(':');
+      if (p[0] === 'main') { TAB = 'target'; return mainSheet(); }
+      if (p[0] === 'tab') { TAB = p[1]; if (TAB === 'roles' && level() === 'owner') return loadDevs().then(mainSheet); return mainSheet(); }
+      if (p[0] === 'nick') return nickSheet();
+      if (p[0] === 'contact') return contactSheet();
+      if (p[0] === 'group') return groupSheet();
+      if (p[0] === 'mk') return pickBadgeImage();
+      if (p[0] === 'clear') { T = null; return mainSheet(); }
+      if (p[0] === 'nickgo') { findByNick(($('#dv-nick') || {}).value).then(function (r) { T = r; TAB = 'target'; mainSheet(); }).catch(fail); return; }
+      if (p[0] === 'grpgo') { findGroup(($('#dv-grp') || {}).value).then(function (r) { T = r; TAB = 'target'; mainSheet(); }).catch(fail); return; }
+      if (p[0] === 'rnick') {
+        if (!owner()) return;
+        findByNick(($('#dv-rnick') || {}).value).then(function (r) { setRole(r.id, r.name, p[1]); }).catch(fail); return;
+      }
+      if (p[0] === 'role') { if (!owner()) return; setRole(p[1], (contacts().filter(function (c) { return c.id === p[1]; })[0] || {}).name, p[2] === 'none' ? null : p[2]); return; }
+      if (p[0] === 'rmbadge') {
+        var rid = p[1], rb = L.badges().filter(function (b) { return b.id === rid; })[0];
+        return confirmBox('🗑', 'Удалить галочку?', (rb ? rb.name : rid) + '. У всех, у кого она есть, пропадёт.', function () {
+          L.db.collection('badges').doc(rid).delete().then(function () {
+            var all = L.badges(); for (var i = all.length - 1; i >= 0; i--) if (all[i].id === rid) all.splice(i, 1);
+            L.toast('Галочка удалена'); mainSheet();
+          }).catch(fail);
+        });
+      }
+      return;
+    }
+    if (!T) return;
+    var parts = t.getAttribute('data-dv').split(':'), k = parts[0];
+    if (k === 'lum' || k === 'star') {
+      if (!can('lum')) { L.toast('Нет доступа к Lumies и звёздам'); return; }
+      var sign = parts[1] === '-' ? -1 : 1, n = num(k === 'lum' ? '#dv-lum' : '#dv-star');
+      if (!(n > 0)) { L.toast('Введите число'); return; }
+      var field = k === 'lum' ? 'lumies' : 'stars', name = k === 'lum' ? 'Lumies' : 'звёзд';
+      confirmBox(sign > 0 ? '＋' : '−', (sign > 0 ? 'Выдать ' : 'Забрать ') + n + ' ' + name + '?', 'Кому: ' + whoTxt() + '.', function () {
+        var f = {}; f[field] = FV.increment(sign * n); write(f, 'Готово');
+      });
     } else if (k === 'prem') {
-      var days = t.getAttribute('data-custom') ? num('#dv-pd') : +t.getAttribute('data-d');
+      if (!can('lum')) { L.toast('Нет доступа к Premium'); return; }
+      var v = parts[1];
+      if (v === '0') { confirmBox('🚫', 'Забрать Premium?', 'У: ' + whoTxt() + '.', function () { write({ prem: null }, 'Premium убран'); }); return; }
+      var days = v === 'custom' ? num('#dv-pd') : +v;
       if (!(days > 0)) { L.toast('Введите срок в днях'); return; }
-      r.prem = { until: Date.now() + days * 86400000, plan: 'dev' };
-      save({ prem: r.prem }); L.paintMyBadges(); L.toast('Premium выдан'); sheet();
-    } else if (k === 'prem0') {
-      r.prem = null; save({ prem: null }); L.paintMyBadges(); L.toast('Premium убран'); sheet();
+      confirmBox('⭐', 'Выдать Premium?', 'Кому: ' + whoTxt() + ', на ' + days + ' дн.', function () {
+        write({ prem: { until: Date.now() + days * 86400000, plan: 'dev' } }, 'Premium выдан');
+      });
     } else if (k === 'bd') {
-      var id = t.getAttribute('data-id'), list = r.badges || [];
-      r.badges = list.indexOf(id) >= 0 ? list.filter(function (x) { return x !== id; }) : list.concat([id]);
-      save({ badges: r.badges }); L.paintMyBadges(); sheet();
-    } else if (k === 'rm') {
-      var rid = t.getAttribute('data-id');
-      L.db.collection('badges').doc(rid).delete().catch(function () {});
-      var all = L.badges();
-      for (var i = all.length - 1; i >= 0; i--) if (all[i].id === rid) all.splice(i, 1);
-      r.badges = (r.badges || []).filter(function (x) { return x !== rid; });
-      save({ badges: r.badges }); L.paintMyBadges(); L.toast('Галочка удалена'); sheet();
-    } else if (k === 'mk') {
-      pickBadgeImage();
+      var sg = parts[1], id = parts[2], bd = L.badges().filter(function (b) { return b.id === id; })[0], nm = bd ? bd.name : id;
+      confirmBox(sg === '+' ? '🏅' : '🚫', (sg === '+' ? 'Выдать галочку?' : 'Забрать галочку?'), '«' + nm + '» — ' + whoTxt() + '.', function () {
+        var f = {}; f.badges = sg === '+' ? FV.arrayUnion(id) : FV.arrayRemove(id); write(f, 'Готово');
+      });
     }
   }, true);
 
-  /* открыть из настроек */
+  /* ---------- вход ---------- */
   var prevOpen = L.open;
   L.open = function (a) {
-    if (a === 'dev') { if (isOwner()) sheet(); return; }
+    if (a === 'dev') { if (!level()) { L.toast('Панель доступна только тем, кому выдан доступ'); return; } TAB = 'target'; mainSheet(); return; }
     return prevOpen ? prevOpen(a) : undefined;
   };
-
-  var tm = setInterval(function () { if (L.uid) { clearInterval(tm); loadBadges(); } }, 500);
+  var tm = setInterval(function () {
+    if (!L.uid) return;
+    clearInterval(tm);
+    loadBadges();
+    L.db.collection('devs').doc(L.uid).get().then(function (d) {
+      ROLE = d.exists && (d.data().level === 'full' || d.data().level === 'limited') ? d.data().level : null;
+      window.LXP_DEV = isOwner() ? 'owner' : ROLE;
+    }).catch(function () {});
+  }, 500);
 })();
 </script>
 </body></html>
