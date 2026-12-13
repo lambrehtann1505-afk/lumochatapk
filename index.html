@@ -4976,7 +4976,7 @@ var BADGES = [
   }
   function onConnected() {
     if (wasConn) { stopReconnecting(); return; }
-    wasConn = true; clearTimeout(connTO); clearTimeout(ringTO); stopRing(); snd('conn'); connAt = Date.now();
+    wasConn = true; clearTimeout(connTO); clearTimeout(ringTO); stopRing(); snd('conn'); connAt = Date.now(); setTimeout(function () { var r = $('#call-remote-cam'); if (r && r.srcObject && r.paused) { var z = r.play(); if (z && z.catch) z.catch(function () {}); } }, 700);
     stopReconnecting();
     $('#call-mute').hidden = false;
     $('#call-cam').hidden = false;
@@ -4995,8 +4995,8 @@ var BADGES = [
         var prm = s.getParameters();
         if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
         var vid = s.track.kind === 'video';
-        prm.encodings[0].maxBitrate = vid ? 2500000 : 64000;
-        prm.degradationPreference = vid ? 'maintain-resolution' : 'maintain-framerate';
+        prm.encodings[0].maxBitrate = vid ? 700000 : 64000;
+        prm.degradationPreference = vid ? 'balanced' : 'maintain-framerate';
         s.setParameters(prm).catch(function () {});
       } catch (e) {}
     });
@@ -5008,11 +5008,18 @@ var BADGES = [
     pc.ontrack = function (e) {
       var stream = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]);
       // Аудио
-      var au = $('#call-audio'); au.srcObject = stream; var pr = au.play(); if (pr && pr.catch) pr.catch(function () {});
+      var au = $('#call-audio'), rv0 = $('#call-remote-cam');
+      // Звук всегда идёт через видео-элемент (в APK через <audio> звук мог молчать)
+      if (stream.getAudioTracks().length) {
+        rv0.srcObject = stream; rv0.muted = false; rv0.volume = 1;
+        var q0 = rv0.play();
+        if (q0 && q0.catch) q0.catch(function () { au.srcObject = stream; var pa = au.play(); if (pa && pa.catch) pa.catch(function () {}); });
+        au.srcObject = null;
+      } else if (!au.srcObject && !rv0.srcObject) { au.srcObject = stream; var pr = au.play(); if (pr && pr.catch) pr.catch(function () {}); }
       // Видео-дорожки удалённого собеседника
       var vt = stream.getVideoTracks();
       if (vt.length) {
-        var rv = $('#call-remote-cam'); rv.srcObject = stream;
+        var rv = $('#call-remote-cam'); if (stream.getAudioTracks().length || !rv.srcObject) rv.srcObject = stream;
         var vpr = rv.play(); if (vpr && vpr.catch) vpr.catch(function () {});
         $('#call').classList.add('has-video');
         $('#call-type-label').textContent = 'LumoChat · видеозвонок';
@@ -5058,13 +5065,13 @@ var BADGES = [
     $('#call-type-label').textContent = 'LumoChat · аудиозвонок';
   }
   function startCam() {
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } } })
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 640 }, frameRate: { ideal: 24 } } })
       .then(function (s) {
         camSt = s;
         var sv = $('#call-self-video'); sv.srcObject = s; var vp = sv.play(); if (vp && vp.catch) vp.catch(function(){});
         $('#call-self-cam').hidden = false;
         if (pc) {
-          s.getVideoTracks().forEach(function (t) { pc.addTrack(t, localSt); });
+          s.getVideoTracks().forEach(function (t) { pc.addTrack(t, localSt); }); setTimeout(function () { tuneSenders(pc); }, 400);
           // renegotiation: отправляем новый offer
           if (callRef && callT && wasConn) {
             pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){
@@ -5538,6 +5545,7 @@ var BADGES = [
     h += '<h3 class="pr-l">Ещё</h3>' +
       actRow('🖼', 'linear-gradient(135deg,#3b9cff,#8f6ee8)', 'Баннер', r.banner ? 'Установлен' : 'Не добавлен', 'banner', '<span class="pa">' + (r.banner ? 'Изменить' : 'Добавить') + '</span>') +
       actRow('📣', 'linear-gradient(135deg,#ffb347,#f5731d)', 'Личный канал', r.channel ? esc(r.channel) : '', 'chan', '<span class="pa">' + (r.channel ? 'Изменить' : 'Добавить') + '</span>') +
+      actRow('🤖', 'linear-gradient(135deg,#2bd4c0,#3b9cff)', 'Боты', 'Создайте своего бота', 'bots', '<span class="pa">Открыть</span>') +
       actRow('✨', 'linear-gradient(135deg,#b06cff,#7a4ff0)', 'Автоматизация чатов', 'Автоответы, правила и приветствие', 'auto', '<span class="pa">Настроить</span>') +
       actRow('👤', 'linear-gradient(135deg,#3b9cff,#2b6fe0)', 'Добавить аккаунт', 'Переключение между аккаунтами', 'accs', '<span class="pa">Открыть</span>') +
       actRow('🎨', 'linear-gradient(135deg,#ff9ec7,#7db4ff)', 'Цвет приложения', 'Акцент интерфейса', 'theme', '<span class="pa">Выбрать</span>') +
@@ -6175,7 +6183,7 @@ var BADGES = [
     if (a === 'delavs-ok') { var r = me(); if (!r) return; r.photo = ''; r.avs = []; UC[cur] = r; saveUser({ photo: '', avs: [] }); closeSheet(); paintMe(); toast('Аватарки удалены'); return; }
     if (a === 'avset') { var r2 = me(), im = (r2.avs || [])[+el.dataset.i]; if (!im || !safeImg(im)) return; r2.photo = im; UC[cur] = r2; saveUser({ photo: im }); closeSheet(); paintMe(); toast('Аватарка выбрана'); return; }
     if (a === 'avadd') { closeSheet(); setTimeout(function () { var b = $('#s-photo'); if (b) b.click(); }, 260); return; }
-    if (a === 'auto' || a === 'accs' || a === 'dev' || a === 'lab') { if (window.LXP && LXP.open) LXP.open(a); return; }
+    if (a === 'auto' || a === 'bots' || a === 'accs' || a === 'dev' || a === 'lab') { if (window.LXP && LXP.open) LXP.open(a); return; }
     if (a === 'soon') { toast(el.dataset.t || 'Скоро появится'); return; }
     if (a === 'banner') { bannerMenu(); return; }
     if (a === 'bnpick') { closeSheet(); setTimeout(pickBanner, 260); return; }
@@ -8942,7 +8950,9 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
 })();
 </script>
 <style id="grp-css">
-#call-more{position:absolute;top:14px;right:14px;z-index:20;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font:700 20px/1 sans-serif}
+#call-more{position:absolute;top:calc(env(safe-area-inset-top,0px) + 9px);right:62px;z-index:5;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font:700 20px/1 sans-serif;cursor:pointer}
+#call-minimize{z-index:6!important}
+#sheet,.sheet,#sheet-bg,.sheet-bg{z-index:1000!important}
 #gcall{position:fixed;inset:0;z-index:200;background:#0b0a10;display:flex;flex-direction:column;color:#fff;font-family:var(--font-body,system-ui)}
 #gcall[hidden]{display:none}
 #gc-top{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 8px;font-weight:700}
@@ -9035,8 +9045,8 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
         var prm = s.getParameters();
         if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
         var vid = s.track.kind === 'video';
-        prm.encodings[0].maxBitrate = vid ? 2500000 : 64000;
-        prm.degradationPreference = vid ? 'maintain-resolution' : 'maintain-framerate';
+        prm.encodings[0].maxBitrate = vid ? 700000 : 64000;
+        prm.degradationPreference = vid ? 'balanced' : 'maintain-framerate';
         s.setParameters(prm).catch(function () {});
       } catch (e) {}
     });
@@ -10634,6 +10644,218 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
 .gx-cmin input{flex:1;min-width:0;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;padding:10px 12px}
 </style>
 
+<script id="bots-module">
+(function () {
+  'use strict';
+  var DK = 'lumo_bot_done', BOTS = {}, RUN = {}, UN = {}, ED = null, unB = null, startedFor = null;
+  function L() { return window.LXP; }
+  function E(x) { return L().esc(x == null ? '' : x); }
+  function db() { return L().db; }
+  function noop() {}
+  function dGet() { try { return JSON.parse(localStorage.getItem(DK) || '{}'); } catch (e) { return {}; } }
+  function dMark(k) { try { var d = dGet(); d[k] = 1; var ks = Object.keys(d); if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(function (x) { delete d[x]; }); localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} }
+  function errT(e) { return (e && (e.code || e.message)) || 'ошибка'; }
+
+  /* ---------- разбор команд конструктора ---------- */
+  function parseCmds(t) {
+    return String(t || '').split('\n').map(function (l) {
+      var i = l.indexOf('='); if (i < 1) return null;
+      var c = l.slice(0, i).trim().toLowerCase(), r = l.slice(i + 1).trim();
+      return c && r ? { c: c, r: r } : null;
+    }).filter(Boolean).slice(0, 50);
+  }
+  function fill(s, b, m) {
+    var d = new Date();
+    return String(s).replace(/\{name\}/g, m.name).replace(/\{text\}/g, m.args).replace(/\{nick\}/g, b.nick)
+      .replace(/\{time\}/g, d.toLocaleTimeString().slice(0, 5)).replace(/\{date\}/g, d.toLocaleDateString());
+  }
+
+  /* ---------- JS-код бота ---------- */
+  function compile(b) {
+    var H = { cmd: {}, on: [] };
+    var api = {
+      name: b.name, nick: b.nick,
+      command: function (n, f) { if (typeof f === 'function') H.cmd[String(n).replace(/^\//, '').toLowerCase()] = f; },
+      on: function (f) { if (typeof f === 'function') H.on.push(f); },
+      random: function (a) { return a[Math.floor(Math.random() * a.length)]; }
+    };
+    if (b.code && b.code.trim()) {
+      try { new Function('bot', 'window', 'document', 'localStorage', 'firebase', 'eval', 'Function', b.code)(api); }
+      catch (e) { console.warn('bot code', e); b.err = String(e && e.message || e); }
+    }
+    return H;
+  }
+
+  /* ---------- отправка от имени бота ---------- */
+  function say(b, R, tg, text) {
+    text = String(text == null ? '' : text).slice(0, 2000); if (!text) return;
+    var now = Date.now(); R.rate = R.rate.filter(function (x) { return now - x < 60000; });
+    if (R.rate.length >= 15) return; R.rate.push(now);
+    var ref = db().collection(tg.kind).doc(tg.id), ts = Date.now();
+    var msg = tg.kind === 'chats' ? { from: b.uid, ts: ts, text: text } : { from: b.uid, name: b.name, ts: ts, text: text };
+    ref.collection('messages').add(msg).then(function () {
+      if (tg.kind === 'chats') {
+        var up = { last: text.slice(0, 80), lastTs: ts, lastFrom: b.uid };
+        if (tg.peer) up['unread.' + tg.peer] = firebase.firestore.FieldValue.increment(1);
+        return ref.update(up).catch(noop);
+      }
+    }).catch(function (e) { L().toast('Бот не смог ответить: ' + errT(e)); });
+  }
+
+  function who(uid) {
+    if (UN[uid]) return Promise.resolve(UN[uid]);
+    return db().collection('users').doc(uid).get().then(function (s) { var n = (s.exists && s.data().name) || 'друг'; UN[uid] = n; return n; }).catch(function () { return 'друг'; });
+  }
+
+  /* ---------- обработка входящего ---------- */
+  function handle(b, R, tg, m) {
+    who(m.from).then(function (name) {
+      var raw = String(m.text).trim(), grp = tg.kind === 'groups';
+      var ment = new RegExp('@' + b.nick + '\\b', 'i').test(raw);
+      var low = raw.toLowerCase().replace(new RegExp('@' + b.nick + '\\b', 'ig'), '').trim();
+      var first = low.split(/\s+/)[0] || '', args = raw.replace(new RegExp('@' + b.nick + '\\b', 'ig'), '').trim().split(/\s+/).slice(1).join(' ');
+      var obj = { text: raw, args: args, name: name, from: m.from, chat: grp ? 'group' : 'chat', reply: function (t) { say(b, R, tg, t); } };
+      var done = false;
+      function run(f) { try { var r = f(obj); if (typeof r === 'string') { say(b, R, tg, r); } done = true; } catch (e) { console.warn('bot err', e); } }
+      var H = R.H, cn = first.replace(/^\//, '');
+      if (first.charAt(0) === '/' && H.cmd[cn]) run(H.cmd[cn]);
+      if (!done) {
+        var cm = b.cmds || [];
+        for (var i = 0; i < cm.length && !done; i++) {
+          var k = cm[i].c;
+          if (k.charAt(0) === '/' ? first === k : ((!grp || ment) && low.indexOf(k) > -1)) { say(b, R, tg, fill(cm[i].r, b, obj)); done = true; }
+        }
+      }
+      H.on.forEach(function (f) { if (!grp || first.charAt(0) === '/' || ment) run(f); });
+      if (!done && first.charAt(0) === '/' && (first === '/start' || first === '/help')) {
+        var ls = (b.cmds || []).filter(function (x) { return x.c.charAt(0) === '/'; }).map(function (x) { return x.c; }).concat(Object.keys(H.cmd).map(function (x) { return '/' + x; }));
+        say(b, R, tg, (first === '/start' ? 'Привет, ' + name + '! Я ' + b.name + '.' : 'Я ' + b.name + '.') + (ls.length ? '\nКоманды: ' + ls.join(' ') : ''));
+      }
+    });
+  }
+
+  /* ---------- запуск бота (слушаем чаты и группы) ---------- */
+  function listenMsgs(b, R, kind, id, peer) {
+    return db().collection(kind).doc(id).collection('messages').orderBy('ts', 'desc').limit(1).onSnapshot(function (s) {
+      s.docChanges().forEach(function (ch) {
+        if (ch.type !== 'added') return;
+        var m = ch.doc.data(), key = b.uid + ':' + ch.doc.id;
+        if (!m || typeof m.text !== 'string' || !m.text) return;
+        if (m.from === b.uid || String(m.from).indexOf('bot_') === 0) return;
+        if ((m.ts || 0) < R.start || dGet()[key]) return;
+        dMark(key); handle(b, R, { kind: kind, id: id, peer: peer }, m);
+      });
+    }, noop);
+  }
+  function startBot(b) {
+    stopBot(b.nick);
+    if (!b.on) return;
+    var R = { subs: [], seen: {}, rate: [], start: Date.now() - 3000, H: compile(b) };
+    ['chats', 'groups'].forEach(function (kind) {
+      R.subs.push(db().collection(kind).where('members', 'array-contains', b.uid).onSnapshot(function (s) {
+        s.docs.forEach(function (d) {
+          var k = kind + d.id; if (R.seen[k]) return; R.seen[k] = 1;
+          var peer = kind === 'chats' ? (d.data().members || []).filter(function (x) { return x !== b.uid; })[0] : null;
+          R.subs.push(listenMsgs(b, R, kind, d.id, peer));
+        });
+      }, noop));
+    });
+    RUN[b.nick] = R;
+  }
+  function stopBot(n) { var R = RUN[n]; if (R) { R.subs.forEach(function (u) { try { u(); } catch (e) {} }); delete RUN[n]; } }
+  function stopAll() { Object.keys(RUN).forEach(stopBot); if (unB) { unB(); unB = null; } BOTS = {}; }
+  function engine() {
+    var uid = L() && L().uid;
+    if (!uid) { if (startedFor) { stopAll(); startedFor = null; } return; }
+    if (startedFor === uid) return;
+    stopAll(); startedFor = uid;
+    unB = db().collection('bots').where('owner', '==', uid).onSnapshot(function (s) {
+      var now = {};
+      s.docs.forEach(function (d) { var b = d.data(); b.nick = d.id; now[b.nick] = 1; var old = BOTS[b.nick]; BOTS[b.nick] = b; if (!old || old.on !== b.on || old.code !== b.code || JSON.stringify(old.cmds) !== JSON.stringify(b.cmds) || old.name !== b.name) startBot(b); });
+      Object.keys(BOTS).forEach(function (n) { if (!now[n]) { stopBot(n); delete BOTS[n]; } });
+    }, noop);
+  }
+  setInterval(engine, 2000);
+
+  /* ---------- интерфейс ---------- */
+  var EX_CODE = "// Пример: команда /dice и ответ на «пинг»\nbot.command('dice', function (m) {\n  m.reply('🎲 Выпало: ' + (1 + Math.floor(Math.random() * 6)));\n});\nbot.on(function (m) {\n  if (m.text.toLowerCase() === 'пинг') m.reply('понг, ' + m.name + '!');\n});";
+  var EX_CMDS = "/start = Привет, {name}! Я бот 👋\n/help = Напишите /time чтобы узнать время\n/time = Сейчас {time}\nпривет = Привет, {name}!";
+  function listSheet() {
+    var l = Object.keys(BOTS).map(function (n) {
+      var b = BOTS[n];
+      return '<div class="lxa-row' + (b.on ? ' on' : '') + '"><button type="button" class="lxa-main" data-bot="edit:' + E(n) + '"><span class="lxa-av">🤖</span><span class="lxa-txt"><b>' + E(b.name) + '</b><small>@' + E(n) + (b.on ? ' · включён' : ' · выключен') + '</small></span></button>' +
+        '<button type="button" class="lxa-del" data-bot="del:' + E(n) + '" aria-label="Удалить">✕</button></div>';
+    }).join('');
+    L().openSheet('<div class="grab"></div><h2>Мои боты</h2><p class="sub">Бот отвечает, пока ваше приложение открыто. Найти бота можно по нику, добавить в группу — кнопкой в настройках бота.</p>' +
+      '<div style="margin-top:12px">' + (l || '<p class="sub">Ботов пока нет.</p>') + '</div>' +
+      '<div style="height:10px"></div><button class="btn" type="button" data-bot="new">Создать бота</button><div style="height:8px"></div><button class="btn ghost" type="button" data-close>Закрыть</button>');
+  }
+  function formSheet(n) {
+    var b = n ? BOTS[n] : null; ED = n || null;
+    var cm = b ? (b.cmds || []).map(function (x) { return x.c + ' = ' + x.r; }).join('\n') : EX_CMDS;
+    L().openSheet('<div class="grab"></div><h2>' + (b ? 'Бот @' + E(n) : 'Новый бот') + '</h2>' +
+      '<div class="lxa-lb">Имя бота</div><div class="field"><div class="input"><input id="bt-name" maxlength="32" value="' + E(b ? b.name : '') + '" placeholder="Мой бот" autocomplete="off"></div></div>' +
+      (b ? '' : '<div class="lxa-lb">Ник (латиница, должен заканчиваться на bot)</div><div class="field"><div class="input"><input id="bt-nick" maxlength="30" placeholder="mycool_bot" autocomplete="off" autocapitalize="off"></div></div>') +
+      '<div class="lxa-lb">Конструктор: «команда = ответ», каждая с новой строки. В ответе можно {name} {text} {time} {date}</div>' +
+      '<textarea class="lxa-ta" id="bt-cmds" rows="6">' + E(cm) + '</textarea>' +
+      '<div class="lxa-lb">Свой код (JavaScript, необязательно)</div>' +
+      '<textarea class="lxa-ta" id="bt-code" rows="8" spellcheck="false" autocapitalize="off">' + E(b ? b.code || '' : EX_CODE) + '</textarea>' +
+      '<label class="lxa-sw"><span>Бот включён</span><input type="checkbox" id="bt-on"' + (!b || b.on ? ' checked' : '') + '></label>' +
+      '<div style="height:10px"></div><button class="btn" type="button" data-bot="save">Сохранить</button>' +
+      (b ? '<div style="height:8px"></div><button class="btn ghost" type="button" data-bot="grp:' + E(n) + '">Добавить в группу</button>' : '') +
+      '<div style="height:8px"></div><button class="btn ghost" type="button" data-bot="list">Назад</button>');
+  }
+  function save() {
+    var v = function (id) { var i = document.getElementById(id); return i ? i.value : ''; };
+    var name = v('bt-name').trim().slice(0, 32), nick = ED || v('bt-nick').trim().toLowerCase();
+    if (!name) { L().toast('Введите имя бота'); return; }
+    if (!/^[a-z][a-z0-9_]{2,28}bot$/.test(nick)) { L().toast('Ник: латиница/цифры/_, оканчивается на bot'); return; }
+    var uid = L().uid, bu = 'bot_' + nick;
+    var rec = { owner: uid, name: name, nick: nick, uid: bu, cmds: parseCmds(v('bt-cmds')), code: v('bt-code').slice(0, 8000), on: !!document.getElementById('bt-on').checked };
+    var go = function () {
+      var batch = db().batch();
+      batch.set(db().collection('bots').doc(nick), rec, { merge: true });
+      batch.set(db().collection('users').doc(bu), { name: name, nick: nick, isBot: true, bio: 'Бот', owner: uid, created: Date.now(), lumies: 0 }, { merge: true });
+      batch.set(db().collection('nicks').doc(nick), { uid: bu });
+      return batch.commit().then(function () { L().toast('Бот сохранён'); ED = null; listSheet(); }).catch(function (e) { L().toast('Не удалось сохранить: ' + errT(e)); });
+    };
+    if (ED) { go(); return; }
+    db().collection('nicks').doc(nick).get().then(function (s) { if (s.exists) L().toast('Такой ник уже занят'); else go(); }).catch(function (e) { L().toast(errT(e)); });
+  }
+  function del(n) {
+    if (!confirm('Удалить бота @' + n + '?')) return;
+    var b = db().batch();
+    b.delete(db().collection('bots').doc(n)); b.delete(db().collection('users').doc('bot_' + n)); b.delete(db().collection('nicks').doc(n));
+    b.commit().then(function () { L().toast('Бот удалён'); setTimeout(listSheet, 300); }).catch(function (e) { L().toast('Не удалось: ' + errT(e)); });
+  }
+  function grpSheet(n) {
+    db().collection('groups').where('members', 'array-contains', L().uid).get().then(function (s) {
+      var rows = s.docs.map(function (d) { return '<div class="lxa-row"><button type="button" class="lxa-main" data-bot="ing:' + E(n) + ':' + E(d.id) + '"><span class="lxa-av">👥</span><span class="lxa-txt"><b>' + E(d.data().name || 'Группа') + '</b><small>Добавить бота сюда</small></span></button></div>'; }).join('');
+      L().openSheet('<div class="grab"></div><h2>Добавить в группу</h2><p class="sub">В группе бот отвечает на команды (/команда) и на упоминание @' + E(n) + '.</p><div style="margin-top:12px">' + (rows || '<p class="sub">У вас нет групп.</p>') + '</div><div style="height:10px"></div><button class="btn ghost" type="button" data-bot="edit:' + E(n) + '">Назад</button>');
+    }).catch(function (e) { L().toast(errT(e)); });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-bot]'); if (!t) return;
+    var v = t.getAttribute('data-bot');
+    if (v === 'new') formSheet(null);
+    else if (v === 'list') { ED = null; listSheet(); }
+    else if (v === 'save') save();
+    else if (v.indexOf('edit:') === 0) formSheet(v.slice(5));
+    else if (v.indexOf('del:') === 0) del(v.slice(4));
+    else if (v.indexOf('grp:') === 0) grpSheet(v.slice(4));
+    else if (v.indexOf('ing:') === 0) {
+      var p = v.split(':');
+      db().collection('groups').doc(p[2]).update({ members: firebase.firestore.FieldValue.arrayUnion('bot_' + p[1]) })
+        .then(function () { L().toast('Бот добавлен в группу'); }).catch(function (er) { L().toast('Не удалось: ' + errT(er)); });
+    }
+  });
+  (function wrap() {
+    if (!window.LXP) return setTimeout(wrap, 300);
+    var o = window.LXP.open;
+    window.LXP.open = function (a) { if (a === 'bots') { listSheet(); return; } return o && o.apply(this, arguments); };
+  })();
+})();
+</script>
 <script id="push-hook">
 (function () {
   var PUSH_URL = 'https://push.lambrehtann1505.workers.dev';
