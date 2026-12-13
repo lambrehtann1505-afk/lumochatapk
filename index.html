@@ -10159,6 +10159,7 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
   function nativePush(uid) {
     var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
     if (!P) return false;
+    try { if (P.createChannel) P.createChannel({ id: 'calls', name: 'Звонки', description: 'Входящие звонки', importance: 5, visibility: 1, vibration: true }); } catch (e) {}
     P.addListener('registration', function (t) { saveToken(uid, t.value); });
     P.addListener('registrationError', function () {});
     P.requestPermissions().then(function (r) { if (r.receive === 'granted') P.register(); }).catch(function () {});
@@ -10633,4 +10634,58 @@ html[data-navs=m3] .pill.drag .tab.hot{color:var(--accent)!important}
 .gx-cmin input{flex:1;min-width:0;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;padding:10px 12px}
 </style>
 
+<script id="push-hook">
+(function () {
+  var PUSH_URL = 'https://push.lambrehtann1505.workers.dev';
+  function send(payload) {
+    try {
+      var app = (window.LX_FB && window.LX_FB.app) || firebase.app();
+      var u = app.auth().currentUser;
+      if (!u) return;
+      u.getIdToken().then(function (tok) {
+        return fetch(PUSH_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+          body: JSON.stringify(payload)
+        });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function install() {
+    var CR = window.firebase && firebase.firestore && firebase.firestore.CollectionReference;
+    var DR = window.firebase && firebase.firestore && firebase.firestore.DocumentReference;
+    if (!CR || !DR) return false;
+    if (CR.prototype.__pushHook) return true;
+    CR.prototype.__pushHook = true;
+    var origAdd = CR.prototype.add;
+    CR.prototype.add = function (data) {
+      var res = origAdd.apply(this, arguments);
+      try {
+        var parts = String(this.path).split('/');
+        if (parts.length === 3 && parts[2] === 'messages' && (parts[0] === 'chats' || parts[0] === 'groups') && data && data.from && !data.plug) {
+          var kind = parts[0], id = parts[1];
+          var text = typeof data.text === 'string' ? data.text : '';
+          res.then(function () { send({ kind: kind, id: id, text: text }); }).catch(function () {});
+        }
+      } catch (e) {}
+      return res;
+    };
+    var origSet = DR.prototype.set;
+    DR.prototype.set = function (data) {
+      var res = origSet.apply(this, arguments);
+      try {
+        var p = String(this.path).split('/');
+        if (p.length === 2 && p[0] === 'calls' && data && data.status === 'ringing' && data.to && data.from) {
+          res.then(function () { send({ kind: 'call', id: p[1] }); }).catch(function () {});
+        }
+      } catch (e) {}
+      return res;
+    };
+    return true;
+  }
+  if (!install()) {
+    var n = 0, t = setInterval(function () { if (install() || ++n > 40) clearInterval(t); }, 500);
+  }
+})();
+</script>
 </body></html>
